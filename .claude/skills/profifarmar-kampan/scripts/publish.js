@@ -105,7 +105,7 @@ async function finalStatus(pid, deadline) {
   let ch = { instagram: 'IG', facebook: 'FB', youtube: 'YT' };
   if (!DRY) {
     const acc = await buffer('get_account', {});
-    const org = acc.organizations[0].id;
+    const org = acc.organizations[0].organizationId;
     const list = await buffer('list_channels', { organizationId: org });
     ch = {}; for (const c of list) ch[c.service] = c.id;
     for (const s of ['instagram', 'facebook']) if (!ch[s]) throw new Error(`Buffer nemá kanál ${s}`);

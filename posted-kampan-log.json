@@ -3189,5 +3189,82 @@
   "at": "2026-12-06T10:57:29.542Z",
   "mode": "shareNow",
   "retried": false
+ },
+ {
+  "id": "K2-puda-2026-50",
+  "slot": "ig-post",
+  "ok": true,
+  "postId": "6b1934e10c15b9308664e1fe",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-09T11:00:44.874Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-puda-2026-50",
+  "slot": "ig-story",
+  "ok": true,
+  "postId": "6b1934ee0c15b9308664fc65",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-09T11:01:01.772Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-puda-2026-50",
+  "slot": "ig-reel",
+  "ok": true,
+  "postId": "6b1934f90c15b93086651871",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-09T11:01:13.512Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-puda-2026-50",
+  "slot": "fb-post",
+  "ok": true,
+  "postId": "6b193504f3695070411a71a3",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-09T11:01:24.278Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-puda-2026-50",
+  "slot": "fb-story",
+  "ok": true,
+  "postId": "6b19350ad814485e6b43e81b",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-09T11:01:29.913Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-puda-2026-50",
+  "slot": "fb-reel",
+  "ok": true,
+  "postId": "6b193511d814485e6b43ecf0",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-09T11:01:36.626Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-puda-2026-50",
+  "slot": "yt-reel",
+  "ok": true,
+  "postId": "6b19351b93670c79de15d373",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-09T11:01:46.776Z",
+  "mode": "shareNow",
+  "retried": false
  }
 ]
