@@ -2176,5 +2176,23 @@
     "slug": "farmou-roku-2026-je-belecky-mlyn-u-prostejova",
     "posted_at": "2026-12-12",
     "slot": "20:00"
+  },
+  {
+    "id": "1b49ee19-4004-4eaa-89ff-90072af79dd8",
+    "slug": "trojhonny-system-tri-pole-jedno-ladem-zaklad-stredovekeho-osevu",
+    "posted_at": "2026-12-13",
+    "slot": "06:30"
+  },
+  {
+    "id": "baf5b62a-5b9e-45d9-b22a-438d5bbb07c2",
+    "slug": "kamery-s-ai-v-kravine-eurotier-2026-ocenil-nedap-smartsight-i-lely-zeta",
+    "posted_at": "2026-12-13",
+    "slot": "12:00"
+  },
+  {
+    "id": "ac0f79e9-2948-4504-8a47-fed9bfda6dbf",
+    "slug": "roboti-na-uklid-staji-z-eurotieru-2026-zlato-ziskal-pig-barn-cleaner",
+    "posted_at": "2026-12-13",
+    "slot": "20:00"
   }
 ]
