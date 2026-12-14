@@ -23,11 +23,14 @@ Skript: `S=.claude/skills/agro-journalist/scripts/clanky.py` (cesta od kořene r
 `python` místo `python3`). Klíč `AI_API_KEY` čte skript sám z prostředí. Nikdy ho nevypisuj.
 
 ## Kdo co dělá
-- **Rešerše a psaní (kroky 2 a 3) dělá vždy Sonnet.** Když běžíš na Sonnetu nebo Opusu,
-  dělej je sám podle `references/psani.md`. Když běžíš na jiném modelu (Haiku), předej je
-  subagentovi: nástroj Agent, `model: "sonnet"`, prompt podle `references/zadani-sonnet.md`.
-  Texty po něm nepřepisuj, jen kontroluj výsledek skriptu.
-- Ostatní kroky jsou mechanické a dělá je kdokoli.
+- **Rešerši a psaní (kroky 2 a 3) dělá vždy Sonnet** (nebo Opus). Mechaniku obstará skript,
+  takže celý skill běží na Sonnetu levně.
+- Běžíš na Sonnetu nebo Opusu: dělej vše sám, texty podle `references/psani.md`.
+- Běžíš na jiném modelu (Haiku) a máš nástroj Agent: kroky 2 a 3 předej subagentovi
+  (`model: "sonnet"`, prompt podle `references/zadani-sonnet.md`), texty po něm nepřepisuj.
+- Běžíš na Haiku bez nástroje Agent (třeba jako subagent): články nepiš, vypiš
+  `[JOURNALIST] STOP: psaní patří Sonnetu, spusť skill na Sonnetu.` a skonči.
+- Naplánovaná úloha má práci předat subagentovi s `model: "sonnet"`, ne Haiku.
 
 ## Krok 1: kontrola a seznam článků
 ```bash
