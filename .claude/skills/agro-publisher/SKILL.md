@@ -21,8 +21,8 @@ psaní subagentovi `model: "sonnet"` s pravidly z `agro-journalist/references/ps
 - **Článek bez titulního obrázku se nikdy nepublikuje.** Skript `put ... status=published`
   bez `cover_image_url` odmítne.
 - Bez výslovného pokynu Bena nic nepublikuj ani nemaž. Výchozí stav nového článku je `draft`.
-- Drafty na 21. a 28. 12. (PGRLF, Tatra vzduch, MTZ-80, Multicar, Unimog) se pouští až na
-  Benův pokyn.
+- Některé drafty čekají na pozdější vydání (seriály, naplánovaná témata). Draft nikdy
+  nepublikuj jen proto, že má cover; publikuje se jen ten, který Ben výslovně jmenoval.
 
 ## Příkazy
 ```bash

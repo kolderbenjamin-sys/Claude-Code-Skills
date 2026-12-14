@@ -46,11 +46,13 @@ Pak bez `--dry-run`, převeď CRLF na LF, spusť `./scripts/check-secrets.sh` a 
 
 ## 3. Zabalení pro účet
 ```bash
-python3 .claude/skills/skills-sync/scripts/zabal.py --zmenene      # nebo jména skillů
+git checkout main && git pull origin main                            # zipy vždy ze sloučeného stavu
+python3 .claude/skills/skills-sync/scripts/zabal.py --zmenene [--out DIR]   # nebo jména skillů
 ```
-Zipy jsou v `dist/` (necommitují se). Skript ověří frontmatter (YAML, description do
+`--zmenene` = stavy LIŠÍ SE a JEN REPO. Když změny ještě nejsou v `main`, nezabaluj
+a řekni uživateli, že se nejdřív musí sloučit PR.
+Zipy jsou v `dist/` (necommitují se), jinak v `--out`. Skript ověří frontmatter (YAML, description do
 1024 znaků, povolená pole). Uživateli řekni, které zipy nahrát a které ARCHIV skilly smazat.
-Zabaluj až ze stavu, který je sloučený v `main`.
 
 ## Časté nálezy
 - Zdvojená frontmatter hlavička po ručním uploadu: oprav v repu, nahraj znovu.

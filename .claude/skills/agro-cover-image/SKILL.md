@@ -26,7 +26,8 @@ lokálně `python`). Bez Pythonu postupuj podle `references/powershell-zaloha.md
 - Status článku **neměň**, pokud uživatel výslovně neřekl „publikuj“ (některé drafty čekají
   na pozdější vydání). Článek bez obrázku se nikdy nepublikuje.
 - Obrázek, který k článku obsahem nesedí, **nepřiřazuj**. Raději článek nech bez coveru.
-- Článek, který cover už má, přepisuj jen na výslovný pokyn (`--prepsat`).
+- Článek, který cover už má, přepisuj jen na výslovný pokyn uživatele: najdi ho přes
+  `python3 $S titles --grep "slovo"` nebo `list`, a `cover` spusť s `--prepsat`.
 
 ## Krok 1: obrázky a články
 - Obrázky: `.jpg .jpeg .png .webp` v pracovní složce, kterou zadal uživatel (bez soubory
@@ -43,7 +44,7 @@ Jeden obrázek = nejvýš jeden článek a naopak. Při interaktivním běhu uka
 a nech je potvrdit.
 
 ## Krok 3: nahrání a nastavení
-Alt: česky, 1 věta, 60 až 125 znaků, popisuje, co je vidět, ne titulek článku, nezačíná
+Alt: česky, 1 věta, ideálně 60 až 125 znaků (skript odmítne pod 30 a nad 160), popisuje, co je vidět, ne titulek článku, nezačíná
 „Obrázek“ ani „Fotka“, bez uvozovek.
 ```bash
 python3 $S cover ID SOUBOR --alt "Zralé pole ozimé pšenice před sklizní pod zataženou oblohou" --dry-run
