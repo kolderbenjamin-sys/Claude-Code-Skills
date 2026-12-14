@@ -104,6 +104,10 @@ node .claude/skills/agro-stories-cloud/scripts/stories.mjs run /tmp/plan.json
 nic nenaplánuje a log nezmění. Pro test vždy použij `--dry-run`. Proměnná prostředí
 `PF_DRY_RUN=1` vynutí dry-run u všech příkazů, i když `--dry-run` zapomeneš (nastavuje se u testovacích úloh).
 
+**Test přes Buffer:** `--test` (nebo `PF_TEST=1`) nahraje obrázky a založí v Bufferu **koncepty**
+s tagem `TEST-HAIKU`. Nic se nepublikuje a log se nemění. Po testu vždy smaž:
+`node .claude/skills/agro-stories-cloud/scripts/stories.mjs cleanup-test`.
+
 ## Krok 6 - Ulož log do main
 
 Proveď, jen když `RESULT` má `"log_changed":true`:

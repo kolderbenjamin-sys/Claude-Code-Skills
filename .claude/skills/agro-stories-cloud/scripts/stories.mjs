@@ -35,6 +35,7 @@ const args = process.argv.slice(2);
 const cmd = args[0];
 // PF_DRY_RUN=1 v prostředí vynutí dry-run u všech příkazů (testovací úlohy nesmí nic vydat).
 const DRY = args.includes('--dry-run') || process.env.PF_DRY_RUN === '1';
+const TEST = !DRY && (args.includes('--test') || process.env.PF_TEST === '1');
 if (DRY) console.log('DRY-RUN: nic se nenahraje, nenaplánuje ani nezapíše do logu');
 
 function out(result, code) {
@@ -139,11 +140,15 @@ async function bufferSetup() {
 }
 const LIMIT_RE = /limit|quota|maximum|too many|upgrade|plan/i;
 
-async function createStory(ch, service, image, alt, dueIso, link) {
+async function createStory(ch, service, image, alt, dueIso, link, testTag = null) {
   const metadata = service === 'instagram'
     ? { instagram: { type: 'story', shouldShareToFeed: false, link } }
     : { facebook: { type: 'story' } };
   const base = { channelId: ch, assets: [{ image: { url: image, metadata: { altText: alt } } }], schedulingType: 'automatic', metadata };
+  if (testTag) {
+    const r = await buffer('create_post', { ...base, mode: 'customScheduled', dueAt: dueIso, saveToDraft: true, tagIds: [testTag] });
+    return r.error ? { error: r.error } : { id: r.data.id ?? r.data.post?.id ?? null, mode: 'TEST koncept' };
+  }
   if (dueIso) {
     const r = await buffer('create_post', { ...base, mode: 'customScheduled', dueAt: dueIso });
     if (!r.error) return { id: r.data.id ?? r.data.post?.id ?? null, mode: 'scheduled' };
@@ -153,6 +158,41 @@ async function createStory(ch, service, image, alt, dueIso, link) {
   const r = await buffer('create_post', { ...base, mode: 'shareNow' });
   if (r.error) return { error: r.error };
   return { id: r.data.id ?? r.data.post?.id ?? null, mode: dueIso ? 'shareNow (fallback)' : 'shareNow' };
+}
+
+// ---------- TEST režim (--test nebo PF_TEST=1) ----------
+// Posty se v Bufferu uloží jako KONCEPT (saveToDraft) s tagem TEST-HAIKU: projde validace
+// Bufferu, ale nic se nepublikuje a nezabírá to frontu (free limit 10). Smazat: příkaz cleanup-test.
+const TEST_TAG = 'TEST-HAIKU';
+async function testTagId(orgId) {
+  const r = await buffer('list_tags', { organizationId: orgId, first: 100 });
+  const list = r.data?.edges?.map((e) => e.node) ?? r.data?.tags ?? (Array.isArray(r.data) ? r.data : []);
+  const found = list.find((t) => t.name === TEST_TAG);
+  if (found) return found.id;
+  const c = await buffer('create_tag', { organizationId: orgId, name: TEST_TAG, color: '#999999' });
+  const id = c.data?.id ?? c.data?.tag?.id;
+  if (!id) fail(`nepodařilo se založit tag ${TEST_TAG}: ${c.error ?? JSON.stringify(c.data).slice(0, 200)}`);
+  return id;
+}
+async function cleanupTest() {
+  const ch = await bufferSetup();
+  const tag = await testTagId(ch.orgId);
+  let deleted = 0;
+  const problems = [];
+  for (let round = 0; round < 10; round++) {
+    const r = await buffer('list_posts', { organizationId: ch.orgId, tagIds: [tag], status: ['draft', 'scheduled', 'error', 'sent', 'sending', 'needs_approval'], first: 100 });
+    if (r.error) { problems.push(`list_posts: ${r.error}`); break; }
+    const nodes = (r.data.edges ?? []).map((e) => e.node);
+    if (!nodes.length) break;
+    for (const n of nodes) {
+      const d = await buffer('delete_post', { postId: n.id });
+      if (d.error) problems.push(`smazání ${n.id}: ${d.error}`); else { deleted++; console.log(`  smazán ${n.channelService} ${n.status} ${n.id}`); }
+    }
+    if (problems.length) break;
+  }
+  console.log(`Smazáno testovacích postů: ${deleted}`);
+  for (const p of problems) console.log('HLÁSIT: ' + p);
+  out({ ok: !problems.length, deleted, problems }, problems.length ? 2 : 0);
 }
 
 // ---------- Cloudinary ----------
@@ -268,6 +308,7 @@ async function run() {
   if (!DRY) {
     need('CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET');
     ch = await bufferSetup();
+    if (TEST) { ch.testTag = await testTagId(ch.orgId); console.log('TEST: posty jdou do Bufferu jako koncepty s tagem TEST-HAIKU, log se nemění'); }
     if (!ch.ig && !ch.fb) fail('v Bufferu chybí Instagram i Facebook kanál');
   }
   const now = new Date();
@@ -297,7 +338,7 @@ async function run() {
     const kategorie = KATEGORIE[a.category_id] ?? 'ZEMĚDĚLSTVÍ';
     const url = `https://profifarmar.cz/clanek/${a.slug}/`; // s lomítkem, jinak 301
     const short = String(a.id).replace(/[^A-Za-z0-9]/g, '').slice(0, 12);
-    const publicId = `story_${pragueParts(pub).date.slice(0, 7)}_${short}`;
+    const publicId = `${TEST ? 'test_' : ''}story_${pragueParts(pub).date.slice(0, 7)}_${short}`;
     const r = { slot: slot.hm, due_prague: `${pragueParts(slot.d).date} ${slot.hm}`, id: a.id, slug: a.slug, titulek: s.titulek.trim(), kategorie, datum, url };
     try {
       const cov = await fetch(a.cover_image_url, { signal: AbortSignal.timeout(90000) });
@@ -317,14 +358,14 @@ async function run() {
       for (const [service, chId, offset] of [['instagram', ch.ig, 0], ['facebook', ch.fb, FB_OFFSET_S]]) {
         if (!chId) continue;
         const due = new Date(slot.d.getTime() + offset * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
-        const p = await createStory(chId, service, r.image, r.titulek, due, url);
+        const p = await createStory(chId, service, r.image, r.titulek, due, url, ch.testTag ?? null);
         r[service] = p.error ? { error: p.error } : p;
         if (p.error) problems.push(`${service} story „${r.titulek}“ se nenaplánovala: ${p.error}`);
         else if (p.mode.startsWith('shareNow')) problems.push(`${service} story „${r.titulek}“ šla ven ihned (plná fronta), ne v ${slot.hm}`);
       }
       const anyOk = ['instagram', 'facebook'].some((sv) => r[sv] && !r[sv].error);
       r.status = anyOk ? 'ok' : 'failed';
-      if (anyOk) {
+      if (anyOk && !TEST) {
         const fallback = ['instagram', 'facebook'].some((sv) => r[sv]?.mode === 'shareNow (fallback)');
         log.push({ id: a.id, slug: a.slug, posted_at: today, slot: fallback ? 'shareNow (fallback)' : slot.hm, image: r.image, url });
       }
@@ -336,7 +377,7 @@ async function run() {
     results.push(r);
   }
 
-  if (!DRY) writeFileSync(LOG_PATH, JSON.stringify(log, null, 2) + '\n');
+  if (!DRY && !TEST) writeFileSync(LOG_PATH, JSON.stringify(log, null, 2) + '\n');
   const ok = results.filter((r) => r.status === 'ok' || r.status === 'dry-run').length;
   if (ok < 3) problems.push(`naplněno ${ok} ze 3 slotů`);
   console.log('');
@@ -348,7 +389,7 @@ async function run() {
     if (r.error) console.log(`    CHYBA: ${r.error}`);
   }
   for (const p of problems) console.log('HLÁSIT: ' + p);
-  out({ ok: problems.length === 0, dry_run: DRY, stories: results, problems, log_changed: !DRY && ok > 0 }, ok === 0 ? 1 : problems.length ? 2 : 0);
+  out({ ok: problems.length === 0, dry_run: DRY, stories: results, problems, log_changed: !DRY && !TEST && ok > 0, test: TEST }, ok === 0 ? 1 : problems.length ? 2 : 0);
 }
 
 // Story, které Buffer přijal, ale Meta je v čase slotu odmítla (status error, posledních 36 h).
@@ -356,7 +397,7 @@ async function run() {
 async function repair() {
   const ch = await bufferSetup();
   const log = readLog();
-  const r = await buffer('list_posts', { organizationId: ch.orgId, status: ['error'], limit: 50 });
+  const r = await buffer('list_posts', { organizationId: ch.orgId, status: ['error'], first: 100 });
   if (r.error) fail(`Buffer list_posts: ${r.error}`);
   const since = Date.now() - 36 * 3600 * 1000;
   const errs = (r.data.edges ?? []).map((e) => e.node)
@@ -373,7 +414,7 @@ async function repair() {
     const file = src.split('/').pop();
     const link = log.find((x) => x.image && x.image.split('/').pop() === file)?.url;
     console.log(`♻ ${n.channelService} ${n.dueAt}  ${file}  (${n.error?.message?.slice(0, 60)})`);
-    if (DRY) { fixed.push({ post: n.id, channel: n.channelService, dry_run: true }); continue; }
+    if (DRY || TEST) { fixed.push({ post: n.id, channel: n.channelService, dry_run: true }); continue; }
     const head = await fetch(jpg, { method: 'HEAD' }).catch(() => null);
     if (!head?.ok || !/image\/jpeg/.test(head.headers.get('content-type') ?? '')) {
       problems.push(`story ${file} (${n.channelService}) nejde opravit: obrázek není dostupný jako JPEG`);
@@ -390,6 +431,6 @@ async function repair() {
   out({ ok: problems.length === 0, dry_run: DRY, fixed, problems }, problems.length ? 2 : 0);
 }
 
-const cmds = { check, candidates, run, repair };
-if (!cmds[cmd]) fail('neznámý příkaz — použij check | repair | candidates | run <plan.json>');
+const cmds = { 'cleanup-test': cleanupTest, check, candidates, run, repair };
+if (!cmds[cmd]) fail('neznámý příkaz — použij check | cleanup-test | repair | candidates | run <plan.json>');
 cmds[cmd]().catch((e) => fail(e.stack?.split('\n').slice(0, 3).join(' | ') ?? String(e)));
