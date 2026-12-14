@@ -20,7 +20,7 @@ Vytvoří dávku článků (výchozí 3) jako **draft** na Profifarmar.cz. Nikdy
 publikuje se až s titulním obrázkem (agro-cover-image-gemini) nebo na Benův pokyn.
 
 Skript: `S=.claude/skills/agro-journalist/scripts/clanky.py` (cesta od kořene repa; lokálně
-`python` místo `python3`). Klíč `AI_API_KEY` čte skript sám z prostředí. Nikdy ho nevypisuj.
+`python` místo `python3`). Každý Bash příkaz je nový shell: `S=...` i `PF_DRY_RUN=1` piš do každého příkazu znovu. Klíč `AI_API_KEY` čte skript sám z prostředí. Nikdy ho nevypisuj.
 
 ## Kdo co dělá
 - **Rešerši a psaní (kroky 2 a 3) dělá vždy Sonnet** (nebo Opus). Mechaniku obstará skript,

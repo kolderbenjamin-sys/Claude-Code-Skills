@@ -157,8 +157,12 @@ def check_article(a: dict, idx: int) -> tuple[list[str], list[str]]:
         err.append(f"{p}: body nemá odstavce <p>")
     if not re.search(r'<a href="https?://', body):
         err.append(f"{p}: chybí klikatelné zdroje <a href=\"https://...\">")
-    elif len(set(re.findall(r'<a href="(https?://[^"]+)"', body))) < 2:
-        warn.append(f"{p}: jen 1 zdroj, skill chce 3 nezávislé")
+    else:
+        domeny = {re.sub(r"^www\.", "", d) for d in re.findall(r'<a href="https?://([^/"]+)', body)}
+        if len(domeny) < 2:
+            err.append(f"{p}: zdroje jen z 1 webu ({', '.join(domeny)}), potřeba aspoň 2 různé, ideálně výrobce nebo úřad")
+        elif len(domeny) < 3:
+            warn.append(f"{p}: zdroje ze 2 webů, skill chce 3 nezávislé")
     n = len(strip_tags(body).split())
     if not 200 <= n <= 450:
         err.append(f"{p}: body má {n} slov (má být 200 až 400)")
@@ -191,6 +195,10 @@ def validate_batch(batch: dict, existing: list[dict] | None) -> tuple[list[str],
         e, w = check_article(a, i)
         err += e
         warn += w
+    from collections import Counter
+    for k, n in Counter(str(a.get("category_id")) for a in clanky).items():
+        if n > 2:
+            warn.append(f"{n} články ve stejné kategorii {k}, dávka má být pestřejší")
     mts = [norm(a.get("meta_title", "")) for a in clanky]
     for i in range(len(clanky)):
         for j in range(i + 1, len(clanky)):

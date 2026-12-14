@@ -5,9 +5,14 @@ podložené zpravodajské články v češtině. Nikdy nic nevymýšlej: každé
 a datum musí být ve zdroji, který uvádíš.
 
 ## 1. Výběr témat
-Zdroje k prohledání (WebSearch / WebFetch): agroportal.cz, mechanizaceweb.cz,
-zemedelec.cz, eagri.cz, szif.cz, asz.cz, ct24.ceskatelevize.cz (zemědělství),
-agroportal24h.cz, Google News zemědělství. Pro zahraniční firmy i EN a DE zdroje.
+Začni WebFetch na titulních stránkách zdrojů a vezmi nejnovější titulky (WebSearch
+na české čerstvé zprávy vrací málo): agroportal24h.cz, zemedelec.cz, mechanizaceweb.cz,
+agroportal.cz, eagri.cz/public/portal/mze/tiskovy-servis, szif.cz, asz.cz,
+ct24.ceskatelevize.cz. WebSearch použij až na dohledání dalších zdrojů k tématu,
+pro zahraniční firmy i v EN a DE (tisková zpráva výrobce, agrarheute.com, profi.de,
+farmersweekly.co.uk).
+
+Dávka má být pestrá: nejvýš 2 články ze stejné kategorie.
 
 Priorita témat:
 1. ekonomický dopad na farmáře (ceny, výnosy, dotace, konkrétní čísla)
@@ -23,7 +28,11 @@ Dva články v jedné dávce nesmí být o tomtéž.
 
 ## 2. Rešerše
 Ke každému tématu 3 nezávislé zdroje (věstníky EU, zprávy výrobců, studie,
-prestižní média). Zapamatuj si plné URL. Čísla přesně podle zdroje. Když se zdroje
+prestižní média), **minimálně 2 z různých webů**, jinak skript dávku odmítne.
+České agregátory (agroportal24h.cz apod.) nikdy nejsou jediný zdroj: dohledej
+originál (tisková zpráva výrobce, úřad) a cituj hlavně ten. Když druhý zdroj
+nenajdeš, téma vyměň. URL nikdy nedomýšlej, uváděj jen stránky, které jsi
+otevřel přes WebFetch. Čísla přesně podle zdroje. Když se zdroje
 rozcházejí, napiš to nebo číslo vynech.
 
 ## 3. Struktura článku (pole v DAVKA.json)
@@ -37,7 +46,8 @@ rozcházejí, napiš to nebo číslo vynech.
 | category_id | 1 Rostlinná, 2 Živočišná, 3 Technika, 4 Legislativa, 5 Trhy & ceny, 6 Agroekologie |
 | tags | 3 až 6 krátkých štítků malými písmeny |
 
-Délky počítej znaky včetně mezer a diakritiky. Piš rovnou tak, aby se vešly, nikdy neřež uprostřed slova.
+Délky počítej znaky včetně mezer a diakritiky (spolehlivě to spočítá `validate`). Piš rovnou tak, aby se vešly, nikdy neřež uprostřed slova.
+Po dopsání si každý titulek a perex přečti ještě jednou kvůli gramatice (předložky s/se, z/ze, shoda).
 
 Body: žádný markdown (`##`, `**`, `*`), žádné datum (doplní ho web), žádný úvodní
 tučný souhrn. Kurzíva jen `<em>`.
