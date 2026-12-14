@@ -1,7 +1,7 @@
 # Pravidla pro práci se skilly v tomhle repu
 
-Sbírka vlastních Claude skillů (`agro-*`, `profifarmar-*`, `calendar-skill`,
-`skills-sync`). **Repozitář je veřejný.**
+Sbírka vlastních Claude skillů pro Profi Farmář (`agro-*`, `profifarmar-*`,
+`linktree-odkazy`) a pár dalších (`calendar-skill`, `skills-sync`, `gapahuk-map-scraping`). **Repozitář je veřejný.**
 
 ## 1. Žádné klíče ve skillech — nikdy
 
@@ -68,24 +68,13 @@ Při balení vynech `__pycache__` a `*.pyc`.
 
 ## 3. Synchronizace repo ↔ claude.ai
 
-Skilly žijí na dvou místech a **zdroj pravdy je claude.ai**:
+**Zdroj pravdy je repo** (rozhodnutí 14. 12. 2026). Cloud úlohy čtou skilly z naklonovaného
+repa, takže oprava platí až po **sloučení do `main`**. Interaktivní sessions na claude.ai
+používají skilly z účtu; ty se aktualizují ručně nahráním zipu (Customize → Skills).
+Lokální kopie `~/.claude/skills/synced/` se při syncu přepisuje, nezapisuj do ní.
 
-| Místo | Cesta | Kdo to plní |
-|---|---|---|
-| účet | Customize → Skills | uživatel ručně (upload zipu) |
-| lokální kopie | `~/.claude/skills/synced/` | sync z claude.ai — **přepisuje se** |
-| repo | `.claude/skills/` | git |
-
-Oprava jen v `synced/` je k ničemu — příští sync ji přepíše. Když se skill mění,
-musí se nahrát i na claude.ai, jinak se změna ztratí.
-
-Cloud Routines skilly z účtu neberou stejně: čtou je i z naklonovaného repa, takže
-po opravě je potřeba **sloučit do `main`**, ne to nechat na větvi.
-
-Porovnání: `python3 .claude/skills/skills-sync/scripts/skills_diff.py --repo .`
-
-**Konce řádků:** kopie ze syncu chodí s CRLF, repo má LF. Není to rozdíl v obsahu —
-`skills_diff.py` to normalizuje. Nediv se, když `diff` ukáže celý soubor jako změněný.
+Porovnání a zipy: skill [`skills-sync`](.claude/skills/skills-sync/SKILL.md)
+(`skills_diff.py --repo .`, `zabal.py --zmenene`). Nepoužívané skilly leží v `archiv/`.
 
 ## 4. Obrázky se generují jen v Gemini — nikdy přes placené API
 

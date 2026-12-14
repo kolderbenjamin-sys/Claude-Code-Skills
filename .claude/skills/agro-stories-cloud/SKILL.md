@@ -1,6 +1,6 @@
 ---
 name: agro-stories-cloud
-description: "Vytvoří a naplánuje zemědělské STORY (9:16, 1080×1920) z publikovaných článků na Profifarmar.cz na Instagram i Facebook přes Buffer. Jeden neinteraktivní běh vezme 3 články, ze kterých ještě story nebyla, vyrenderuje vizuál v brandu Profi Farmář a naplánuje je na ráno, poledne a večer. Na rozdíl od agro-socials-local a agro-socials-cloud (4:5 příspěvky do feedu) a profifarmar-reels (video) dělá jen vertikální statické story. Určeno pro cloud naplánovanou úlohu PF - stories, jde spustit i ručně. Trigger keywords: agro stories, story z článku, dej to na story, naplánuj story, 9:16 story, vertikální příspěvek, instagram story agro, facebook story agro, tři story denně, stories cloud, story routine."
+description: "Vytvoří a naplánuje zemědělské STORY (9:16, 1080×1920) z publikovaných článků na Profifarmar.cz na Instagram i Facebook přes Buffer. Jeden neinteraktivní běh vezme 3 články, ze kterých ještě story nebyla, vyrenderuje vizuál v brandu Profi Farmář a naplánuje je na ráno, poledne a večer. Na rozdíl od agro-socials-cloud (příspěvek do feedu) a profifarmar-reels (video) dělá jen vertikální statické story. Určeno pro cloud naplánovanou úlohu PF - stories, jde spustit i ručně. Trigger keywords: agro stories, story z článku, dej to na story, naplánuj story, 9:16 story, vertikální příspěvek, instagram story agro, facebook story agro, tři story denně, stories cloud, story routine."
 ---
 
 # Agro-Stories Cloud

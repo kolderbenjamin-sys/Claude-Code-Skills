@@ -5,6 +5,7 @@ Píše Sonnet, tenhle skript jen kontroluje a odesílá. Klíč AI_API_KEY se č
 výhradně z prostředí (na Windows i z User scope v registru), nikdy se nevypisuje.
 
   python clanky.py check
+  python clanky.py delka "text" [...]           # počet znaků (meta_title, meta_description)
   python clanky.py titles [--grep SLOVO] [--status published|draft|all]
   python clanky.py validate DAVKA.json
   python clanky.py post DAVKA.json [--dry-run]     # založí články jako DRAFT
@@ -357,6 +358,12 @@ def write_markdown(batch: dict, out_dir: Path) -> Path:
 
 
 # ---------- příkazy ----------
+def cmd_delka(a) -> int:
+    for t in a.texty:
+        log(f"{len(t):4} | {t}")
+    return 0
+
+
 def cmd_check(_a) -> int:
     status, data = http("GET", f"{API}?limit=1")
     if status == 401:
@@ -490,6 +497,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check").set_defaults(fn=cmd_check)
+    p = sub.add_parser("delka"); p.add_argument("texty", nargs="+"); p.set_defaults(fn=cmd_delka)
     p = sub.add_parser("titles"); p.add_argument("--grep"); p.add_argument("--status", default="all"); p.set_defaults(fn=cmd_titles)
     p = sub.add_parser("validate"); p.add_argument("file"); p.add_argument("--no-net", action="store_true"); p.set_defaults(fn=cmd_validate)
     p = sub.add_parser("post"); p.add_argument("file"); p.add_argument("--dry-run", action="store_true")

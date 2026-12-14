@@ -1,6 +1,6 @@
 ---
 name: agro-socials-cloud
-description: "Denní feed post Profi Farmář na Instagram a Facebook přes Buffer, neinteraktivně (cloud Routine). Vezme jeden z nejnovějších publikovaných článků na Profifarmar.cz, který ještě nemá post, vyrenderuje vlastní vizuál 1080×1334 v brandu (stejný design jako story), nahraje ho na Cloudinary a naplánuje IG + FB na 14:30. Na rozdíl od agro-socials-local nepoužívá Canvu a na nic se neptá. Trigger keywords: agro social cloud, denní post, feed post, routine social, naplánuj příspěvek, PF posts."
+description: "Denní feed post Profi Farmář na Instagram a Facebook přes Buffer, neinteraktivně (cloud Routine). Vezme jeden z nejnovějších publikovaných článků na Profifarmar.cz, který ještě nemá post, vyrenderuje vlastní vizuál 1080×1334 v brandu (stejný design jako story), nahraje ho na Cloudinary a naplánuje IG + FB na 14:30. Jde spustit i ručně (udělej post z článku). Trigger keywords: agro social cloud, denní post, feed post, routine social, naplánuj příspěvek, PF posts."
 ---
 
 # Denní feed post (IG + FB)

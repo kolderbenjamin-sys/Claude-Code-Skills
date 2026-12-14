@@ -50,6 +50,14 @@ Každé číslo, jméno a datum musí jít dohledat v uvedeném zdroji.
 - URL nikdy nedomýšlej. Zdroj = stránka otevřená přes WebFetch, ze které fakta
   opravdu čteš (výpis novinek ani prázdná stránka se nepočítá). Web vrací 403/503
   nebo ověřovací stránku → zkus jiný, a když druhý zdroj nenajdeš, téma vyměň.
+- Fakt ze snippetu WebSearch se nepočítá, dokud stránku neotevřeš. Co nemáš z otevřeného
+  zdroje, do článku nepiš.
+- Když klíčová fakta článku stojí jen na agregátoru, téma vyměň.
+- U dotací smí být druhým zdrojem i starší oficiální dokument (pokyny, nařízení), pokud
+  aktuální stránka úřadu jeho čísla potvrzuje. Pravidla, která jsou jen ve starším
+  dokumentu, uveď opatrně („podle pokynů z roku 2024“).
+- Technika: 2 nezávislá média bez originálu projdou s varováním, originál je lepší.
+- Stránka má víc dat → ber datum vydání (publikováno), ne datum úpravy.
 - Odstavec „Zdroje“ do body nepiš. Skript ho doplní jednotně ze seznamu `zdroje`.
 
 Kategorie podle hlavního dopadu: ceny a trh = 5 i u zvířat, chov a péče = 2,
@@ -67,7 +75,7 @@ dotace a předpisy = 4.
 | category_id | 1 Rostlinná, 2 Živočišná, 3 Technika, 4 Legislativa, 5 Trhy & ceny, 6 Agroekologie |
 | tags | 3 až 6 krátkých štítků malými písmeny |
 
-Délky počítej znaky včetně mezer a diakritiky (spolehlivě to spočítá `validate`). Piš rovnou tak, aby se vešly, nikdy neřež uprostřed slova.
+Délky počítej znaky včetně mezer a diakritiky: `python3 $S delka "text"` (nehádej, upravuj o celá slova). Piš rovnou tak, aby se vešly, nikdy neřež uprostřed slova.
 Po dopsání si každý titulek a perex přečti ještě jednou kvůli gramatice (předložky s/se, z/ze, shoda).
 
 Body: žádný markdown (`##`, `**`, `*`), žádné datum (doplní ho web), žádný úvodní

@@ -104,7 +104,11 @@ def load_manifest(roots: list[Path]) -> dict[str, str]:
         for entry in data.get("skills", []):
             name = entry.get("name")
             if name and name not in sources:
-                sources[name] = entry.get("source", "unknown")
+                src = entry.get("source", "unknown")
+                # Od podzimu 2026 nese účet vlastní skilly jako source "plugin" + isOwn: true.
+                if entry.get("isOwn") and src not in ("anthropic", "anthropic-example"):
+                    src = "custom"
+                sources[name] = src
     return sources
 
 
@@ -293,6 +297,8 @@ def build_report(args) -> dict:
             detail = compare_skill(lp, rp)
             entry["status"] = "identical" if detail.pop("identical") else "differs"
             entry.update(detail)
+        elif lp and repo_root and (repo_root / "archiv" / name).is_dir():
+            entry["status"] = "archived"
         elif lp:
             entry["status"] = "only_local"
         else:
@@ -316,6 +322,7 @@ LABELS = {
     "differs": "LIŠÍ SE ",
     "only_local": "JEN LOKÁL",
     "only_repo": "JEN REPO",
+    "archived": "ARCHIV   ",
 }
 
 
@@ -343,7 +350,7 @@ def print_human(report: dict) -> None:
     for e in report["skills"]:
         buckets.setdefault(e["status"], []).append(e)
 
-    for status in ("differs", "only_local", "only_repo", "identical"):
+    for status in ("differs", "only_local", "only_repo", "archived", "identical"):
         for e in buckets.get(status, []):
             line = f"{LABELS[status]}  {e['name']}"
             if status == "differs":
