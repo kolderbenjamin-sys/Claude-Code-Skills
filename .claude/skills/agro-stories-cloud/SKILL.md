@@ -6,7 +6,7 @@ description: "Vytvoří a naplánuje zemědělské STORY (9:16, 1080×1920) z pu
 # Agro-Stories Cloud
 
 Běh je neinteraktivní. Na nic se neptej. Mechaniku (výběr čerstvých článků, render, Cloudinary,
-Buffer, časy slotů, log) dělá skript `scripts/stories.mjs`. Ty děláš jen tři rozhodnutí:
+Buffer, časy slotů, kontrola duplicit) dělá skript `scripts/stories.mjs`. Ty děláš jen tři rozhodnutí:
 **které starší články doplnit**, **zkrácený titulek** a **region**. Zbytek jen spouštěj a čti výsledek.
 
 Pravidla skriptu:
@@ -26,7 +26,7 @@ node .claude/skills/agro-stories-cloud/scripts/stories.mjs check
 ```
 
 Když je repo už naklonované (ruční běh), místo prvních tří řádků jen `git checkout main && git pull origin main`.
-Když `check` skončí exit `1` → konec běhu, jdi na Krok 7 (notifikace) a napiš, která proměnná chybí.
+Když `check` skončí exit `1` → konec běhu, jdi na Krok 6 (notifikace) a napiš, která proměnná chybí.
 
 ## Krok 2 - Oprav včerejší story s chybou
 
@@ -96,42 +96,29 @@ node .claude/skills/agro-stories-cloud/scripts/stories.mjs run /tmp/plan.json
 
 - `PLÁN: ...` a exit `1` → plán je neplatný (dlouhý titulek, špatné id, region). Oprav `/tmp/plan.json`
   podle hlášky a spusť znovu. Nic se zatím nevydalo.
-- Jiný exit `1` → nic nevyšlo, jdi na Krok 7.
-- Exit `0` nebo `2` → story jsou naplánované (IG v 06:30, 12:00, 20:00, FB o 90 s později),
-  skript zapsal `posted-stories-log.json`. Pokračuj Krokem 6.
+- Jiný exit `1` → nic nevyšlo, jdi na Krok 6.
+- Exit `0` nebo `2` → story jsou naplánované (IG v 06:30, 12:00, 20:00, FB o 90 s později).
+  Pokračuj Krokem 6. Nic se necommituje: které články už story mají, pozná skript z Bufferu
+  (název obrázku nese ID článku) a ze zamrazeného `posted-stories-log.json` (historie do 12/2026).
 
 **Test bez publikování:** přidej `--dry-run`. Vyrenderuje PNG do `/tmp/stories-dry/`, nic nenahraje,
-nic nenaplánuje a log nezmění. Pro test vždy použij `--dry-run`. Proměnná prostředí
+nic nenaplánuje. Pro test vždy použij `--dry-run`. Proměnná prostředí
 `PF_DRY_RUN=1` vynutí dry-run u všech příkazů, i když `--dry-run` zapomeneš (nastavuje se u testovacích úloh).
 
 **Test přes Buffer:** `--test` (nebo `PF_TEST=1`) nahraje obrázky a založí v Bufferu **koncepty**
-s tagem `TEST-HAIKU`. Nic se nepublikuje a log se nemění. Po testu vždy smaž:
+s tagem `TEST-HAIKU`. Nic se nepublikuje. Po testu vždy smaž:
 `node .claude/skills/agro-stories-cloud/scripts/stories.mjs cleanup-test`.
 
-## Krok 6 - Ulož log do main
-
-Proveď, jen když `RESULT` má `"log_changed":true`:
-
-```bash
-git add posted-stories-log.json
-git commit -m "agro-stories-cloud: naplánovány story $(TZ=Europe/Prague date +%F)"
-git pull --rebase origin main && git push origin main
-```
-
-Když push selže: `git push origin HEAD:claude/stories-state` a nahlas to jako **CHYBU BĚHU**
-na prvním řádku shrnutí. Bez logu v main vybere zítřejší běh stejné články.
-
-## Krok 7 - Shrnutí a notifikace
+## Krok 6 - Shrnutí a notifikace
 
 Shrnutí (do transkriptu), česky, bez dlouhých pomlček:
 - první řádek: `OK - 3 story naplánovány` nebo co selhalo,
 - za každou story: slot, titulek, kategorie, odkaz na obrázek, Buffer ID za IG a FB,
 - kolik čerstvých článků bylo, a když jsi doplnil starší, které a proč prošly testem,
 - výsledek Kroku 2 (opravené story),
-- kam se uložil log (main / claude/stories-state / nikam).
 
 **Notifikace** (`PushNotification`, text zabalený do `<routine_summary>`) jen když: Krok 1 nebo 5 skončil
-exit `1`, některý řádek `HLÁSIT:`, push logu do main selhal. Úspěšný běh se nehlásí.
+exit `1` nebo některý řádek `HLÁSIT:`. Úspěšný běh se nehlásí.
 Doplnění staršího článku není chyba. První věta zprávy = co je rozbité a co má Ben udělat.
 
 ## Nastavení úlohy

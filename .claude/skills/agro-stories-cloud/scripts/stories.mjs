@@ -36,7 +36,7 @@ const cmd = args[0];
 // PF_DRY_RUN=1 v prostředí vynutí dry-run u všech příkazů (testovací úlohy nesmí nic vydat).
 const DRY = args.includes('--dry-run') || process.env.PF_DRY_RUN === '1';
 const TEST = !DRY && (args.includes('--test') || process.env.PF_TEST === '1');
-if (DRY) console.log('DRY-RUN: nic se nenahraje, nenaplánuje ani nezapíše do logu');
+if (DRY) console.log('DRY-RUN: nic se nenahraje ani nenaplánuje');
 
 function out(result, code) {
   console.log('RESULT ' + JSON.stringify(result));
@@ -84,6 +84,25 @@ function parsePublished(s) {
 function readLog() {
   if (!existsSync(LOG_PATH)) fail(`${LOG_PATH} nenalezen — spouštěj skript z kořene repa Claude-Code-Skills`);
   return JSON.parse(readFileSync(LOG_PATH, 'utf8'));
+}
+
+// Články, které už story mají: starý log (jen pro čtení, historie do přechodu)
+// + Buffer, kde soubor story_<YYYY-MM>_<id článku>.jpg nese ID článku.
+async function storiedIds(orgId) {
+  const ids = new Set(readLog().map((x) => String(x.id)));
+  let after;
+  // ~600 postů ≈ 2 měsíce; starší historie je v zamrazeném logu
+  for (let page = 0; page < 6; page++) {
+    const r = await buffer('list_posts', { organizationId: orgId, status: ['sent', 'scheduled', 'sending', 'error'], first: 100, ...(after ? { after } : {}) });
+    if (r.error) fail(`Buffer list_posts: ${r.error} (bez něj nejde ověřit duplicity)`);
+    for (const e of r.data.edges ?? []) {
+      const m = /\/story_\d{4}-\d{2}_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jpg$/.exec(e.node.assets?.[0]?.source ?? '');
+      if (m) ids.add(m[1]);
+    }
+    after = r.data.pageInfo?.hasNextPage ? r.data.pageInfo.endCursor : null;
+    if (!after) break;
+  }
+  return ids;
 }
 
 // ---------- Profifarmar API ----------
@@ -224,15 +243,13 @@ async function check() {
   const vars = ['AI_API_KEY', 'BUFFER_API_KEY', 'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'];
   const missing = vars.filter((v) => !process.env[v]);
   for (const v of vars) console.log(`${v} ${process.env[v] ? 'OK' : 'CHYBI'}`);
-  const log = readLog();
-  console.log(`log: ${log.length} záznamů`);
+  readLog();
   if (missing.length) out({ ok: false, missing }, 1);
-  out({ ok: true, log: log.length }, 0);
+  out({ ok: true }, 0);
 }
 
 async function candidates() {
-  const log = readLog();
-  const done = new Set(log.map((x) => String(x.id)));
+  const done = await storiedIds((await bufferSetup()).orgId);
   const articles = await fetchArticles();
   const now = new Date();
   const today = pragueParts(now).date;
@@ -263,9 +280,8 @@ async function candidates() {
   out({ ok: true, today, fresh, older: fresh.length < 3 ? older : [] }, 0);
 }
 
-function validatePlan(plan, articles, log) {
+function validatePlan(plan, articles, done) {
   const errs = [];
-  const done = new Set(log.map((x) => String(x.id)));
   const byId = new Map(articles.map((a) => [String(a.id), a]));
   if (!Array.isArray(plan.stories) || plan.stories.length === 0) errs.push('plan.stories musí být neprázdné pole');
   if ((plan.stories ?? []).length > 3) errs.push('maximálně 3 story');
@@ -275,7 +291,7 @@ function validatePlan(plan, articles, log) {
     const a = byId.get(String(s.id));
     if (!a) { errs.push(`${n}: článek id ${s.id} neexistuje`); continue; }
     if (a.status !== 'published' || !a.cover_image_url) errs.push(`${n}: článek není published nebo nemá cover`);
-    if (done.has(String(s.id))) errs.push(`${n}: článek už story měl (je v logu)`);
+    if (done.has(String(s.id))) errs.push(`${n}: článek už story měl (našel jsem ji v Bufferu nebo starém logu)`);
     if (seen.has(String(s.id))) errs.push(`${n}: stejný článek dvakrát`);
     seen.add(String(s.id));
     const t = (s.titulek ?? '').trim();
@@ -296,9 +312,9 @@ async function run() {
   const planPath = args[1];
   if (!planPath || planPath.startsWith('--')) fail('použití: stories.mjs run <plan.json> [--dry-run]');
   const plan = JSON.parse(readFileSync(planPath, 'utf8'));
-  const log = readLog();
+  const ch0 = await bufferSetup();
   const articles = await fetchArticles();
-  const errs = validatePlan(plan, articles, log);
+  const errs = validatePlan(plan, articles, await storiedIds(ch0.orgId));
   if (errs.length) {
     for (const e of errs) console.log('PLÁN: ' + e);
     out({ ok: false, error: 'neplatný plán — oprav plan.json a spusť znovu', plan_errors: errs }, 1);
@@ -307,7 +323,7 @@ async function run() {
   let ch = null;
   if (!DRY) {
     need('CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET');
-    ch = await bufferSetup();
+    ch = ch0;
     if (TEST) { ch.testTag = await testTagId(ch.orgId); console.log('TEST: posty jdou do Bufferu jako koncepty s tagem TEST-HAIKU, log se nemění'); }
     if (!ch.ig && !ch.fb) fail('v Bufferu chybí Instagram i Facebook kanál');
   }
@@ -338,7 +354,8 @@ async function run() {
     const kategorie = KATEGORIE[a.category_id] ?? 'ZEMĚDĚLSTVÍ';
     const url = `https://profifarmar.cz/clanek/${a.slug}/`; // s lomítkem, jinak 301
     const short = String(a.id).replace(/[^A-Za-z0-9]/g, '').slice(0, 12);
-    const publicId = `${TEST ? 'test_' : ''}story_${pragueParts(pub).date.slice(0, 7)}_${short}`;
+    const fullId = String(a.id).replace(/[^A-Za-z0-9-]/g, '');
+    const publicId = `${TEST ? 'test_' : ''}story_${pragueParts(pub).date.slice(0, 7)}_${fullId}`;
     const r = { slot: slot.hm, due_prague: `${pragueParts(slot.d).date} ${slot.hm}`, id: a.id, slug: a.slug, titulek: s.titulek.trim(), kategorie, datum, url };
     try {
       const cov = await fetch(a.cover_image_url, { signal: AbortSignal.timeout(90000) });
@@ -365,10 +382,6 @@ async function run() {
       }
       const anyOk = ['instagram', 'facebook'].some((sv) => r[sv] && !r[sv].error);
       r.status = anyOk ? 'ok' : 'failed';
-      if (anyOk && !TEST) {
-        const fallback = ['instagram', 'facebook'].some((sv) => r[sv]?.mode === 'shareNow (fallback)');
-        log.push({ id: a.id, slug: a.slug, posted_at: today, slot: fallback ? 'shareNow (fallback)' : slot.hm, image: r.image, url });
-      }
     } catch (e) {
       r.status = 'failed';
       r.error = e.message;
@@ -377,7 +390,6 @@ async function run() {
     results.push(r);
   }
 
-  if (!DRY && !TEST) writeFileSync(LOG_PATH, JSON.stringify(log, null, 2) + '\n');
   const ok = results.filter((r) => r.status === 'ok' || r.status === 'dry-run').length;
   if (ok < 3) problems.push(`naplněno ${ok} ze 3 slotů`);
   console.log('');
@@ -389,14 +401,14 @@ async function run() {
     if (r.error) console.log(`    CHYBA: ${r.error}`);
   }
   for (const p of problems) console.log('HLÁSIT: ' + p);
-  out({ ok: problems.length === 0, dry_run: DRY, stories: results, problems, log_changed: !DRY && !TEST && ok > 0, test: TEST }, ok === 0 ? 1 : problems.length ? 2 : 0);
+  out({ ok: problems.length === 0, dry_run: DRY, stories: results, problems, test: TEST }, ok === 0 ? 1 : problems.length ? 2 : 0);
 }
 
 // Story, které Buffer přijal, ale Meta je v čase slotu odmítla (status error, posledních 36 h).
 // list_posts nevrací metadata, story poznáme podle názvu souboru story_*.
 async function repair() {
   const ch = await bufferSetup();
-  const log = readLog();
+  const articles = await fetchArticles();
   const r = await buffer('list_posts', { organizationId: ch.orgId, status: ['error'], first: 100 });
   if (r.error) fail(`Buffer list_posts: ${r.error}`);
   const since = Date.now() - 36 * 3600 * 1000;
@@ -412,7 +424,9 @@ async function repair() {
     const jpg = src.includes('fl_progressive:none') ? src : src.replace('/image/upload/', '/image/upload/f_jpg,q_auto:good,fl_progressive:none/');
     const alt = n.assets[0].image?.altText ?? '';
     const file = src.split('/').pop();
-    const link = log.find((x) => x.image && x.image.split('/').pop() === file)?.url;
+    const aid = /_([0-9a-f]{8}-[0-9a-f-]{27})\.jpg$/.exec(file)?.[1];
+    const slug = articles.find((x) => String(x.id) === aid)?.slug;
+    const link = slug ? `https://profifarmar.cz/clanek/${slug}/` : null;
     console.log(`♻ ${n.channelService} ${n.dueAt}  ${file}  (${n.error?.message?.slice(0, 60)})`);
     if (DRY || TEST) { fixed.push({ post: n.id, channel: n.channelService, dry_run: true }); continue; }
     const head = await fetch(jpg, { method: 'HEAD' }).catch(() => null);
