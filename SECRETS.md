@@ -20,15 +20,12 @@ Který skill co potřebuje:
 
 | Skill | Běží kde | Potřebuje |
 |---|---|---|
-| `agro-journalist` | lokálně | `AI_API_KEY` |
-| `agro-publisher` | lokálně | `AI_API_KEY` |
-| `agro-cover-image` | lokálně | `AI_API_KEY`, `CLOUDINARY_*` |
-| `agro-cover-image-gemini` | lokálně | `AI_API_KEY`, `CLOUDINARY_*` |
-| `agro-socials-local` | lokálně | `AI_API_KEY`, `CLOUDINARY_*`, `BUFFER_API_KEY` |
-| `profifarmar-publish` | lokálně | `CLOUDINARY_*`, `BUFFER_API_KEY` |
-| `agro-socials-cloud` | cloud Routine | `AI_API_KEY`, `CLOUDINARY_*`, `BUFFER_API_KEY` |
-| `agro-stories-cloud` | cloud Routine | `AI_API_KEY`, `CLOUDINARY_*`, `BUFFER_API_KEY` |
-| `agro-aktuality` | cloud Routine | `AI_API_KEY` |
+| `agro-journalist`, `agro-publisher` | lokálně i cloud | `AI_API_KEY` |
+| `agro-cover-image`, `agro-cover-image-gemini` | lokálně | `AI_API_KEY`, `CLOUDINARY_*` |
+| `agro-socials-cloud`, `agro-stories-cloud`, `profifarmar-reels` | cloud úloha | `AI_API_KEY`, `CLOUDINARY_*`, `BUFFER_API_KEY` |
+| `profifarmar-kampan` | cloud úloha | `CLOUDINARY_*`, `BUFFER_API_KEY` |
+| `agro-aktuality` | cloud úloha | `AI_API_KEY` |
+| `profifarmar-views` | lokálně | nic (veřejné API) |
 
 ---
 

@@ -1,53 +1,43 @@
-# ProfiFarmář — brandová pravidla
+# Profi Farmář: brandová pravidla
 
-Platí pro všechno, co vzniká v tomhle repu i v `ProfiFarmar-socials` — texty příspěvků,
-Canva vizuály, story, titulní obrázky článků. Pravidla pro práci se skilly jsou v
-[`CLAUDE.md`](CLAUDE.md).
+Platí pro všechno, co uvidí čtenář: texty příspěvků, story, reels, kampaně, titulní
+obrázky, e-maily. Pravidla pro práci se skilly jsou v [`CLAUDE.md`](CLAUDE.md).
+Zdroj pravdy je brand manuál (Design System artifact „ProfiFarmář“,
+https://claude.ai/artifact/CEKKD7A6BDSoYqbwHktvJR). Tenhle soubor je jeho výtah pro skilly.
 
-## Psaní názvu značky
+## Název a tón
+- Název značky: **Profi Farmář**, dvě slova s mezerou (rozhodnutí 11. 12. 2026).
+  Nikdy `ProfiFarmář`, `PROFIFARMAR`, `Profifarmar`.
+- Web se píše `profifarmar.cz` (malými, bez diakritiky, je to doména).
+- Slogan: „Digitální deník moderního agronoma“.
+- Tón: normální zpravodajská řeč, sledujícím **vykáme**.
+- Žádné dlouhé pomlčky (— ani –), jen spojovník `-` nebo jiná věta.
+- Technické identifikátory (URL, názvy souborů, `public_id`, klíče v API) se řídí
+  technickým tvarem, např. `profifarmar`.
 
-Název značky se píše **vždy** takto:
-
-- `ProfiFarmář` — velké P, velké F, s háčkem a čárkou
-- `ProfiFarmář.cz` — když je potřeba uvést web
-
-**Nikdy nepoužívej** varianty bez diakritiky ani verzálkové varianty:
-
-| Špatně | Správně |
-|---|---|
-| `PROFIFARMAR` | `ProfiFarmář` |
-| `PROFIFARMAR.CZ` | `ProfiFarmář.cz` |
-| `PROFIFARMÁŘ` | `ProfiFarmář` |
-| `profifarmar.cz` | `ProfiFarmář.cz` |
-| `Profifarmar` / `Profifarmář` | `ProfiFarmář` |
-
-Platí pro všechno, co uvidí čtenář: texty příspěvků na sociální sítě,
-grafické vizuály (včetně patiček a wordmarků), titulky, popisky, e-maily.
-
-Výjimka: technické identifikátory, kde diakritika nebo velikost písmen
-nejsou volitelné — doména v URL (`https://profifarmar.cz`), názvy souborů,
-`public_id` na Cloudinary, klíče v API. Tam se řídíme technickým tvarem.
-
-## Brandové barvy
-
+## Barvy (podle webu)
 | Role | Hex |
 |---|---|
-| Krémové pozadí | `#F5F1E7` |
-| Terakota (akcent, „pill") | `#B5502E` |
-| Zlatá / okrová (meta text) | `#AD8A3D` |
-| Tmavě zelená (logo, tmavá plocha) | `#2C4429` – `#2F5A2E` |
-| Text na krémové | `#1C1B17` |
+| Povrch (krém) | `#FAF7F2` |
+| Karta | `#F4EFE5` |
+| Zelená 700 | `#2D5A32` |
+| Zelená 900 (tmavá plocha) | `#1A3A1E` |
+| Hořčice (akcent) | `#C8931A` |
+| Hořčice na textu | `#7A5A1E` |
+| Červená (ticker, upozornění) | `#B83232` |
+
+Motivy: **Světlý redakční** (výchozí) a **Tmavý polní** (podcast, kampaně).
+
+## Písma
+Nadpisy Playfair Display 700, text DM Sans. Hotové šablony story, reels a kampaní mají
+schválený vzhled; při jejich úpravě písma neměň bez Benova pokynu.
 
 ## Logo
-
-Průhledné PNG 1024×1024, dvě varianty:
-
-- krémová (na tmavé podklady): `https://res.cloudinary.com/dxrpsbvx2/image/upload/v1788085090/BRAND/profifarmar-logo-krem.png`
-- zelená (na světlé podklady): `https://res.cloudinary.com/dxrpsbvx2/image/upload/v1788085099/BRAND/profifarmar-logo-zelene.png`
-
-Zdroj: `Logo_web/favicon/web-app-manifest-512x512.png` na Google Drive.
+Průhledné PNG 1024×1024:
+- krémová (na tmavé): `https://res.cloudinary.com/dxrpsbvx2/image/upload/v1788085090/BRAND/profifarmar-logo-krem.png`
+- zelená (na světlé): `https://res.cloudinary.com/dxrpsbvx2/image/upload/v1788085099/BRAND/profifarmar-logo-zelene.png`
 
 ## Formáty pro sociální sítě
-
-- feed příspěvek: 1080×1350 (4:5)
-- story: 1080×1920 (9:16)
+- feed příspěvek: 1080×1334 (vlastní render, `agro-socials-cloud`)
+- story a reel: 1080×1920 (9:16)
+- titulní obrázek článku: 16:9

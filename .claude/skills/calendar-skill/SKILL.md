@@ -28,7 +28,7 @@ Ben typicky nemluví v imperativech pro tebe ("přidej úkol") — spíš jen p�
 
 ## Co NEPATŘÍ do tohoto kalendáře
 
-Nezapisuj sem věci, které už běží jako plně autonomní pipeline a nepotřebují ruční dohled: psaní agro článků (skill `agro-journalist`) a publikování na sociální sítě (skilly `agro-socials-local`, `agro-socials-cloud`). Pokud Ben zmíní něco v této oblasti, zvaž jestli nejde spíš o spuštění existující pipeline než o nový úkol k naplánování.
+Nezapisuj sem věci, které už běží jako plně autonomní pipeline a nepotřebují ruční dohled: psaní agro článků (skill `agro-journalist`) a publikování na sociální sítě (skilly `agro-socials-cloud`, `agro-stories-cloud`, `profifarmar-reels`). Pokud Ben zmíní něco v této oblasti, zvaž jestli nejde spíš o spuštění existující pipeline než o nový úkol k naplánování.
 
 ## Postup
 

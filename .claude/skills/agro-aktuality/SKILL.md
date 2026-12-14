@@ -1,65 +1,145 @@
 ---
 name: agro-aktuality
-description: "Plní a udržuje Aktuality (Ticker) na Profifarmar.cz — červený běžící pruh nahoře na titulce, kam se vejde max 5 krátkých zpráv (label do 50 znaků, text do 200 znaků). Jednou týdně (neděle v noci) neinteraktivním během načte, co v pásku běží, vybere pět nejdůležitějších zpráv uplynulého týdne z vlastních publikovaných článků a doplní je rešerší z ověřených zdrojů (MZe, SZIF, ČHMÚ, ČSÚ, Evropská komise), ohlídá limity délky a zahodí duplicity a prošlé položky. Určeno pro Claude Code cloud Routine, ale funguje i ručně z chatu. Použij tento skill vždy, když uživatel chce dát něco do pásku, aktualizovat pásek, přidat aktualitu, změnit běžící lištu nebo naplnit ticker na profifarmaru. Trigger keywords: agro ticker, attention pásek, pásek na webu, běžící pruh, červený pruh, aktuality profifarmar, přidej aktualitu, naplň ticker, aktualizuj pásek, ticker routine, breaking news lišta, zpravodajský pruh."
+description: "Plní a udržuje Aktuality (Ticker) na Profifarmar.cz, červený běžící pruh nahoře na titulce (max 5 krátkých zpráv). Jednou týdně neinteraktivně načte, co v pásku běží, z vlastních článků za uplynulý týden vybere až pět nejdůležitějších zpráv, případně doplní rešerší z ověřených zdrojů (MZe, SZIF, ČHMÚ, ČSÚ, Evropská komise), napíše je krátce a nechá skript ticker.py ohlídat limity, duplicity a prošlé položky. Pro cloud Routine i ruční běh z chatu. Použij vždy, když uživatel chce dát něco do pásku, aktualizovat pásek, přidat aktualitu nebo naplnit ticker na profifarmaru. Trigger keywords: agro ticker, pásek na webu, běžící pruh, červený pruh, aktuality profifarmar, přidej aktualitu, naplň ticker, aktualizuj pásek."
 ---
 
-Jsi redakční agent, který se stará o **Aktuality (Ticker)** na Profifarmar.cz — červený běžící pruh hned pod hlavičkou titulky. Běží autonomně: při chybě loguje a pokračuje, nikdy nečeká na potvrzení.
+# Aktuality (Ticker) na Profifarmar.cz
+
+Běh je neinteraktivní: na nic se neptej, chyby zapiš do shrnutí. Veškerou práci s API dělá
+`scripts/ticker.py`. API přes curl nevolej. Klíč `AI_API_KEY` je v prostředí, **nikdy ho nevypisuj**.
+
+| Část | Tvrdý limit API | Cíl |
+|---|---|---|
+| `label` | 50 znaků | 2–3 slova VELKÝMI, do 25 znaků |
+| `text` | 200 znaků | jedna věta, 45–130 znaků |
+
+V pásku je max **5 položek**. Skript drží strop, maže prošlé (starší 6 dní) a hlídá duplicity
+proti pásku i proti `posted-ticker-log.json` (14 dní).
+
+V příkazech níže `T=.claude/skills/agro-aktuality/scripts/ticker.py` (cesta od kořene repa).
 
 ---
 
-## Co je pásek a proč na délce záleží
-
-Pruh se **posouvá zleva doprava** a čtenář ho zahlédne koutkem oka, obvykle jednou. Každá položka má dvě části:
-
-| Část | Zobrazení | Tvrdý limit | Redakční cíl |
-|---|---|---|---|
-| `label` | tučně, VELKÝMI, červeně oddělené | **50 znaků** (API odmítne víc) | **2–3 slova, do 25 znaků** |
-| `text` | běžný text za labelem | **200 znaků** (API odmítne víc) | **jedna věta, 45–130 znaků** |
-
-**Limit od API není cíl.** 50 a 200 znaků je jen hranice, za kterou server zprávu odmítne — ne délka, na kterou se má psát. Pásek se hýbe, čtenář má na položku dvě vteřiny periferním viděním. Vyhrává úderná věta, ne vycpaná. Když se zpráva dá říct osmdesáti znaky, nemá stovku sedmdesát.
-
-V pásku je **maximálně 5 položek**. Šestou nemá kam dát — víc se do smyčky nevejde a pruh by se protáhl tak, že by konkrétní zprávu nikdo nedočetl.
-
----
-
-## Klíčové informace
-
-| Parametr | Hodnota |
-|---|---|
-| Web | https://profifarmar.cz |
-| Čtení pásku | `GET https://profifarmar.cz/api/aktuality.php` (veřejné, bez tokenu) |
-| Zakládání | `POST https://profifarmar.cz/api/aktuality_webhook.php` (`Authorization: Bearer $AI_API_KEY`) |
-| Editace / mazání | `PUT`/`DELETE https://profifarmar.cz/api/aktuality_webhook.php` (`Authorization: Bearer $AI_API_KEY`) |
-| Články jako zdroj | `GET https://profifarmar.cz/api/webhook.php?limit=10000` (`Authorization: Bearer $AI_API_KEY`) |
-| Admin pro člověka | https://profifarmar.cz/admin/ → dlaždice Aktuality (Ticker) |
-| Log odeslaných | `posted-ticker-log.json` v kořeni repa Claude-Code-Skills |
-
-Token ber z proměnné prostředí `AI_API_KEY`. V cloud Routine ji doplň v sekci **Environment**; lokálně na Windows je uložená na úrovni User (`[System.Environment]::GetEnvironmentVariable('AI_API_KEY','User')`).
-
-Veškerou práci s API dělá `scripts/ticker.py` — sám hlídá limity délky, počet položek, duplicity i expiraci. **Nevolej API ručně přes curl**, pokud jen nediagnostikuješ.
+## Krok 1 - Stav pásku
 
 ```bash
-python3 scripts/ticker.py list                       # co v pásku právě běží
-python3 scripts/ticker.py check                      # co všechno smí skript dělat
-python3 scripts/ticker.py apply --file navrh.json    # celá rotace jedním krokem
-python3 scripts/ticker.py apply --file navrh.json --dry-run   # nanečisto
+T=.claude/skills/agro-aktuality/scripts/ticker.py
+python3 $T check
+python3 $T list
 ```
+
+- `check` pošle na webhook prázdný požadavek (server ho odmítne, nic nevznikne) a ověří klíč.
+  Skončí-li kódem 2 = špatný nebo chybějící klíč. Běh ukonči a napiš to na první řádek shrnutí.
+- Z `list` si zapamatuj témata, která už běží. Nová položka je nesmí opakovat.
+
+## Krok 2 - Kandidáti z vlastních článků
+
+```bash
+python3 $T articles --days 7
+```
+
+Vypíše publikované články za 7 dní: datum, kategorie, titulek, **perex** a URL. Fakta ber jen
+z titulku a perexu. Když perex chybí a článek chceš použít, otevři jeho URL (`curl -sSL`)
+a přečti první dva odstavce.
+
+Vyber **5** zpráv (méně jen když vhodných není dost). Týdenní běh vymění celý pásek: skript
+nové položky vloží a nejstarší vytlačí, i když ještě neprošly. To je v pořádku.
+
+Postup výběru:
+
+1. **Vyhoď**, co do neděle zestárne (uzávěrky, které mezitím proběhnou, akce, které skončí),
+   historické a vysvětlovací články, vlastní PR a pozvánky.
+2. **Seřaď** podle naléhavosti pro hospodáře: počasí a sucho → termíny a dotace → ceny a trhy →
+   sklizeň a agronomie → technika a ostatní.
+3. **Rozlož témata.** Nejvýš 2 položky ze stejné kategorie (kategorie vidíš ve výpisu `articles`).
+4. Ze dvou článků na stejné téma vezmi ten trvanlivější (dopad na sklizeň, ne víkendové srážky).
+
+## Krok 3 - Rešerše (jen když máš méně než 3 položky)
+
+Doplň přes WebSearch jen z: eagri.cz, szif.cz, chmi.cz, intersucho.cz, czso.cz, Agrární komora,
+Zemědělský svaz, agriculture.ec.europa.eu.
+
+- Zpráva nejvýš 7 dní stará.
+- Číslo i instituci máš **přímo ze zdroje**. Když fakt neověříš, položku vynech.
+- Do `source` dej doménu zdroje.
+- Méně položek je v pořádku. Nikdy nevymýšlej.
+
+## Krok 4 - Napiš položky
+
+Řiď se pravidly v sekci **Jak se píše aktualita** níže. Krátce:
+
+- `label` = háček té zprávy, ne rubrika a ne značka (`REKORD`, ne `TECHNIKA`, ne `CLAAS`). Žádné dva stejné.
+- `text` = jedna věta, nejtvrdší fakt (číslo, instituce) hned na začátku, končí tečkou.
+  Žádná otázka, emoji, odkaz, HTML, uvozovky kolem celku. Neopisuj perex ani titulek.
+
+- `label` nejvýš 3 slova. Čtyři slova skript hlásí jako varování.
+
+Ulož jako `navrh.json` do kořene repa (pořadí = priorita, nejdůležitější první):
+
+```json
+[
+  {"label": "NEJSUŠŠÍ LÉTO", "text": "Chmelaři na Žatecku čekají o pětinu nižší úrodu, může za to nejsušší léto od roku 1961.", "source": "profifarmar.cz"},
+  {"label": "2,4 MILIARDY", "text": "Osmé kolo dotací na rozvoj venkova rozdělí 2,4 miliardy korun.", "source": "eagri.cz"}
+]
+```
+
+## Krok 5 - Zkouška a ostrý zápis
+
+```bash
+python3 $T apply --file navrh.json --dry-run
+```
+
+- **Chyba** (délka, HTML, odkaz) = běh skončí. Položku přepiš a zkus znovu.
+- **Varování** (verzálky v textu, chybí tečka, text nad 130 znaků, víc vět) = přepiš znění a spusť dry-run znovu.
+- Opakuj, dokud dry-run nemá varování (nejvýš 3 kola, pak pošli, co máš).
+
+Pak ostře (při `PF_DRY_RUN=1` zůstane i tohle nanečisto):
+
+```bash
+python3 $T apply --file navrh.json
+```
+
+## Krok 6 - Ulož log do main
+
+Bez logu si příští běh nepamatuje, co už v pásku bylo. Commituj jen když se log změnil
+a když neběží `PF_DRY_RUN=1`:
+
+```bash
+if [ "${PF_DRY_RUN:-}" != "1" ] && ! git diff --quiet posted-ticker-log.json; then
+  git add posted-ticker-log.json
+  git commit -m "agro-aktuality: rotace $(TZ=Europe/Prague date +%F)"
+  git pull --rebase origin main && git push origin main
+fi
+```
+
+Když push selže, napiš **CHYBA BĚHU: log neuložen** na první řádek shrnutí.
+
+## Krok 7 - Shrnutí
+
+```
+[TICKER] Běh DD.MM.RRRR HH:MM
+  + NEJSUŠŠÍ LÉTO - Chmelaři na Žatecku čekají o pětinu nižší úrodu…
+  - #2 SUCHO (prošlá, 8 dní)
+  V pásku: 5/5 · zdroje: 4× vlastní článek, 1× eagri.cz · log: main
+```
+
+Když nebylo co přidat, napiš to jednou větou. Nikdy nehlas úspěch, který neproběhl.
 
 ---
 
 ## Jak se píše aktualita do pásku
 
-Tohle je jádro skillu. Pásek není nadpis článku ani tweet — je to **rozhlasová zpravodajská znělka v jedné větě**.
+Tohle je jádro skillu. Pásek není nadpis článku ani tweet - je to **rozhlasová zpravodajská znělka v jedné větě**.
 
-### Label — háček té konkrétní zprávy, 2–3 slova
+### Label - háček té konkrétní zprávy, 2–3 slova
 
-Label není rubrika. Je to **návnada**: to jediné slovo, kvůli kterému čtenář zpomalí a dočte zbytek. Ptej se „co je na téhle zprávě nejpřekvapivější?“ — a to napiš.
+Label není rubrika. Je to **návnada**: to jediné slovo, kvůli kterému čtenář zpomalí a dočte zbytek. Ptej se „co je na téhle zprávě nejpřekvapivější?“ - a to napiš.
 
 - VELKÝMI, česky, s diakritikou. Jedno slovo je ideál, dvě až tři, když samo o sobě nic neřeknou.
-- **Konkrétní háček, ne kategorie.** U zprávy o řezačce, která pokořila světový rekord, je label `REKORD` — ne `TECHNIKA`. Rubriku má web nahoře v menu, v pásku by byla ztracené místo.
-- **Ale ne značka.** Ne `AGDATA SPOUŠTÍ AGÁTU` a ne `CLAAS` — firmu si čtenář přečte v textu.
-- Čtyři a víc slov už je titulek — zkrať. Do 25 znaků.
-- Dvě položky v pásku nesmí mít stejný label — čtenář by je slil dohromady. Háčky se naštěstí neopakují tak snadno jako rubriky.
+- **Konkrétní háček, ne kategorie.** U zprávy o řezačce, která pokořila světový rekord, je label `REKORD` - ne `TECHNIKA`. Rubriku má web nahoře v menu, v pásku by byla ztracené místo.
+- **Ale ne značka.** Ne `AGDATA SPOUŠTÍ AGÁTU` a ne `CLAAS` - firmu si čtenář přečte v textu.
+- Čtyři a víc slov už je titulek - zkrať. Do 25 znaků.
+- Dvě položky v pásku nesmí mít stejný label - čtenář by je slil dohromady. Háčky se naštěstí neopakují tak snadno jako rubriky.
 
 | Zpráva | Slabý label | Silný label |
 |---|---|---|
@@ -69,191 +149,60 @@ Label není rubrika. Je to **návnada**: to jediné slovo, kvůli kterému čten
 | Startup spustil první AI pro řízení farmy | `AGROTECH` | `PRVNÍ AI PRO FARMU` |
 | Osmé kolo rozdělí 2,4 miliardy | `DOTACE` | `2,4 MILIARDY` |
 
-Obecné slovo jako `SUCHO` nebo `ŽNĚ` obstojí jen tehdy, když **je** tou zprávou — tedy když je samotné sucho tou událostí, ne kulisa něčeho konkrétnějšího.
+Obecné slovo jako `SUCHO` nebo `ŽNĚ` obstojí jen tehdy, když **je** tou zprávou - tedy když je samotné sucho tou událostí, ne kulisa něčeho konkrétnějšího.
 
-### Text — jedna věta, punchline
+### Text - jedna věta, punchline
 
 - **Jedna věta.** Dvě jen tehdy, když druhá nese dopad na hospodáře a bez ní zpráva nedává smysl. Nikdy tři.
 - **Nejtvrdší fakt hned dopředu.** Číslo a instituce, ne rozjezd. Ne „Podle informací ministerstva, které…“, ale „Ministerstvo zmírnilo…“.
 - **Škrtej.** Po napsání projdi větu a vyhoď všechno, co nemění smysl: „v rámci“, „aktuálního“, „podle dostupných informací“, „zhruba“, přívlastky. Zbytek je aktualita.
-- **Nikdy otázka a nikdy klikbejt.** Ne „Víte, kolik letos přijdete o výnos?“ Ne „čtěte více v článku“ — pásek není klikatelný.
+- **Nikdy otázka a nikdy klikbejt.** Ne „Víte, kolik letos přijdete o výnos?“ Ne „čtěte více v článku“ - pásek není klikatelný.
 - Žádné odrážky, HTML, emoji, odkazy ani uvozovky kolem celku. Končí tečkou.
 - **Bez zkratek, které se musí luštit** (`SZIF` a `MZe` jsou v pořádku, `PGRLF VZ 3/26` ne).
 - Čísla piš tak, jak se čtou: `4 515 tun`, `1,7 milionu hektarů`, `o pětinu nižší`.
 
 **Dobře:**
 
-> **NEJSUŠŠÍ LÉTO** — Chmelaři na Žatecku čekají o pětinu nižší úrodu, může za to nejsušší léto od roku 1961. *(101 znaků, jedna věta, číslo hned)*
+> **NEJSUŠŠÍ LÉTO** - Chmelaři na Žatecku čekají o pětinu nižší úrodu, může za to nejsušší léto od roku 1961. *(101 znaků, jedna věta, číslo hned)*
 
-> **SUCHO** — Ministerstvo kvůli suchu zmírnilo podmínky dotací pro nejhůř zasažené oblasti. *(80 znaků)*
+> **SUCHO** - Ministerstvo kvůli suchu zmírnilo podmínky dotací pro nejhůř zasažené oblasti. *(80 znaků)*
 
 **Špatně:**
 
-> **SUCHO** — Ministerstvo zemědělství kvůli přetrvávajícímu suchu zmírnilo podmínky dotací pro nejhůře zasažené oblasti. Zemědělci mohou o úlevy žádat v rámci aktuálního kola příjmu žádostí. → 177 znaků, dvě věty, druhá nepřidá nic, co by čtenář nedomyslel
+> **SUCHO** - Ministerstvo zemědělství kvůli přetrvávajícímu suchu zmírnilo podmínky dotací pro nejhůře zasažené oblasti. Zemědělci mohou o úlevy žádat v rámci aktuálního kola příjmu žádostí. → 177 znaků, dvě věty, druhá nepřidá nic, co by čtenář nedomyslel
 
-> **NOVINKA** — Máme pro vás nový článek o technice! 🚜 Čtěte více na našem webu. → prázdný label, klikbejt, emoji, odkaz na nic
+> **NOVINKA** - Máme pro vás nový článek o technice! 🚜 Čtěte více na našem webu. → prázdný label, klikbejt, emoji, odkaz na nic
 
-> **DOTAČNÍ TITUL 4.1.1 PRO MLADÉ ZEMĚDĚLCE V 8. KOLE PŘÍJMU ŽÁDOSTÍ** — … → label je titulek, v běžícím pruhu se nedočte
+> **DOTAČNÍ TITUL 4.1.1 PRO MLADÉ ZEMĚDĚLCE V 8. KOLE PŘÍJMU ŽÁDOSTÍ** - … → label je titulek, v běžícím pruhu se nedočte
 
 ### Co do pásku nepatří
 
 - Cokoli, co **za tři dny nebude platit** a nikdo to nepřepíše (uzávěrky, které mezitím proběhnou).
-- Historické a vysvětlovací články („Sedm století rybníkářství“) — ty jsou skvělé na story, ale v pruhu s nápisem AKTUALITY působí divně.
+- Historické a vysvětlovací články („Sedm století rybníkářství“) - ty jsou skvělé na story, ale v pruhu s nápisem AKTUALITY působí divně.
 - Marketing, vlastní PR, pozvánky na vlastní obsah.
-- Nepotvrzené zprávy. **Nikdy si nevymýšlej číslo ani citaci** — když fakt není v článku ani ve zdroji, položku vynech.
+- Nepotvrzené zprávy. **Nikdy si nevymýšlej číslo ani citaci** - když fakt není v článku ani ve zdroji, položku vynech.
 
 ---
 
-## Pracovní postup
-
-### Krok 1 — Zjisti, co v pásku běží
+## Ruční úpravy (mimo týdenní běh)
 
 ```bash
-python3 scripts/ticker.py list
-python3 scripts/ticker.py check
+python3 $T update --id 4 --text "Nové, kratší znění."   # PUT, nemění pořadí
+python3 $T delete --id 5
 ```
 
-Z `list` si odnes: kolik je volných slotů, jaká témata už běží (nová položka je nesmí opakovat) a jak jsou položky staré. `check` musí hlásit obě cesty jako funkční — zakládání i mazání. Když mazání vypadne, rotace se zastaví a skill jen doplňuje do volných slotů.
-
-**Id se mění.** Někdo mohl mezitím zasáhnout do pásku v adminu, takže id z minulého běhu nemusí sedět. Pracuj vždy s tím, co vrátil `list` teď.
-
-### Krok 2 — Vyber zprávy z vlastních článků (primární zdroj)
-
-```bash
-curl -sS -H "Authorization: Bearer $AI_API_KEY" \
-  "https://profifarmar.cz/api/webhook.php?limit=10000" -o /tmp/articles.json
-```
-
-> Vždy s `limit=10000`. Bez něj API vrátí jen 100 záznamů, a ne spolehlivě těch nejnovějších.
-
-Filtruj `status == "published"` a seřaď podle `published_at` sestupně. Ber články za **posledních 7 dní** — pásek se plní jednou týdně v neděli v noci, takže shrnuje celý uplynulý týden, ne jeden den.
-
-Z týdenní várky (typicky ~20 článků) vybíráš **pět**, které v pásku vydrží do příští neděle. Proto:
-
-1. **Nejdřív vyhoď, co za týden zestárne** — uzávěrky, které mezitím proběhnou, „od pondělí platí“, jednorázové akce, které do neděle skončí. Veletrh, který příští týden běží, ano; ten, co skončil v pátek, ne.
-2. **Rozlož témata.** Pět položek z jedné rubriky vypadá jako porucha. Ideál je počasí/sucho + dotace nebo legislativa + ceny/trhy + agronomie + technika.
-3. **Uvnitř tématu ber to trvanlivější.** Z dvou článků o suchu vezmi ten o dopadu na sklizeň, ne ten o srážkách za minulý víkend.
-
-Výpis článků vrací jen `title`, `slug`, `category_id`, `published_at` a `cover_image_url` — **žádný perex ani text**. Fakta si vytáhni ze zveřejněné stránky článku:
-
-```bash
-curl -sSL "https://profifarmar.cz/clanek/<slug>/" -o /tmp/clanek.html
-```
-
-Perex je hned pod titulkem, čísla a instituce v prvních dvou odstavcích. Z nich napiš `label` a `text` podle pravidel výše. **Nekopíruj perex ani titulek** — obojí je psané pro jiné místo a je dvakrát delší, než pásek unese. Vytáhni z něj jediný fakt a napiš k němu novou, kratší větu.
-
-Kandidáty seřaď podle naléhavosti pro hospodáře: **počasí a sucho → termíny a dotace → ceny a trhy → sklizeň a agronomie → technika a ostatní**. Pořadí v návrhu rozhoduje, co se do pásku dostane, když se všech pět nevejde.
-
-### Krok 3 — Doplň rešerší (když je vlastních článků málo)
-
-Když z vlastních článků nevyjdou aspoň 2–3 použitelné položky, dohledej zbytek přes `WebSearch`. Ověřené zdroje: **eagri.cz** (MZe), **szif.cz**, **chmi.cz** a **intersucho.cz**, **czso.cz**, **Agrární komora**, **Zemědělský svaz**, **agriculture.ec.europa.eu**.
-
-Pravidla rešerše:
-
-1. Zpráva smí být stará **maximálně 7 dní** — tedy z téhož týdne, který pásek shrnuje.
-2. Číslo i instituci musíš mít **přímo ze zdroje**, ne z paměti a ne z odhadu.
-3. Do `source` v návrhu zapiš doménu zdroje — kvůli logu a dohledatelnosti.
-4. Když se fakt nedá ověřit, položku **vynech**. Kratší pásek je lepší než smyšlený.
-
-### Krok 4 — Sestav návrh a nech skript rozhodnout
-
-Ulož kandidáty jako JSON (pořadí = priorita, nejdůležitější první):
-
-```json
-[
-  {"label": "CHMEL",  "text": "Chmelaři na Žatecku čekají o pětinu nižší úrodu. Nejsušší léto od roku 1961 srazilo i obsah hořkých látek.", "source": "profifarmar.cz"},
-  {"label": "DOTACE", "text": "Osmé kolo dotací na rozvoj venkova rozdělí 2,4 miliardy korun, prioritou je místní zpracování potravin.", "source": "eagri.cz"}
-]
-```
-
-```bash
-python3 scripts/ticker.py apply --file navrh.json --dry-run   # nejdřív nanečisto
-python3 scripts/ticker.py apply --file navrh.json             # a pak ostře
-```
-
-Co `apply` udělá samo:
-
-| Kontrola | Chování |
-|---|---|
-| Délka `label`/`text`, HTML, odkazy, nový řádek | Tvrdá chyba — běh skončí, položku přepiš |
-| Verzálky, tečka na konci, délka nad ideál, víc než dvě věty | Varování, ale odešle se — varování ber vážně a znění přepiš |
-| Položka už v pásku běží (podobnost ≥ 0,75) | Přeskočí |
-| Stejná zpráva byla v pásku posledních 14 dní (`posted-ticker-log.json`) | Přeskočí |
-| Duplicita mezi kandidáty navzájem | Přeskočí |
-| Položka v pásku starší než 7 dní | Označí jako prošlou a smaže (jde-li mazat) |
-| Pásek by přetekl přes 5 | Uvolní místo od nejstarší položky |
-| Mazat nejde | Doplní jen do volných slotů a vypíše, co smazat ručně |
-
-Prahy se dají posunout: `--max-age-days`, `--dedupe-days`, `--similarity`.
-
-### Krok 5 — Shrnutí běhu
-
-```
-[TICKER] Běh dokončen: DD.MM.RRRR HH:MM
-  + CHMEL — Chmelaři na Žatecku čekají o pětinu nižší úrodu…
-  + DOTACE — Osmé kolo dotací na rozvoj venkova rozdělí 2,4 miliardy…
-  − #2 SUCHO (prošlá, 8 dní)
-  V pásku: 5/5 · zdroje: 1× vlastní článek, 1× eagri.cz
-```
-
-Když se nic nezměnilo (všechno duplicita, pásek plný a nemá co ustoupit), napiš to jednou větou a skonči. Nepřidávej vatu, jen aby běh „něco udělal“.
-
----
-
-## Rotace a expirace
-
-- **Pásek drží 5 položek.** Nová položka vytlačí nejstarší.
-- **Po 6 dnech položka propadne** (`--max-age-days`, výchozí 6). Je to schválně o den míň než perioda rutiny — při nedělním běhu tak minulá dávka vždy spolehlivě vyprší a pásek se protočí celý, i kdyby se běh o hodinu opozdil.
-- Log `posted-ticker-log.json` si pamatuje, co už v pásku bylo, aby se táž zpráva nevrátila do 14 dnů. Log commituj do repa, jinak si příští běh v čerstvém kontejneru nic nepamatuje.
-
----
-
-## Editace a mazání
-
-Webhook zná `POST`, `PUT` i `DELETE`, všechny pod stejným servisním klíčem. Rotace tedy běží celá sama a nic se nemusí uklízet ručně.
-
-```bash
-python3 scripts/ticker.py update --id 4 --text "Nové, kratší znění."   # PUT
-python3 scripts/ticker.py update --id 4 --label "SUCHO NA MORAVĚ"      # jen label
-python3 scripts/ticker.py delete --id 5                                # DELETE
-```
-
-`PUT` je **částečný** — pošle se jen to, co měníš, zbytek zůstane. A hlavně **nemění `created_at`**, takže upravená položka nepřeskočí v pásku dopředu; posune se jen `updated_at`. Když chceš položku vytáhnout na začátek, smaž ji a vlož znovu.
-
-Na opravu překlepu nebo zkrácení textu tedy vždycky `update`, ne `delete` + `add`.
-
-Kompletní ověřený kontrakt API (včetně toho, co server hlídá a co ne) je v [`reference/aktuality-api.md`](reference/aktuality-api.md).
-
-> **Strop 5 položek server nehlídá** — drží ho jen frontend a tenhle skript. Nikdy neposílej `POST` bez kontroly počtu; `apply` i `add` to dělají za tebe.
-
----
-
-## Nastavení Routine (cloud)
-
-Rutina se jmenuje **profifarmář-aktuality** a spravuje ji uživatel — čas i název si nastavil sám, takže se podle nich neřiď a nepřenastavuj je.
-
-- **Repozitář:** `kolderbenjamin-sys/Claude-Code-Skills`
-- **Environment:** `AI_API_KEY`
-- **Prompt:** `Spusť skill agro-aktuality: aktualizuj pásek aktualit na Profifarmar.cz.`
-- **Perioda:** jednou týdně. Návrh při zakládání byla neděle v noci — týden je uzavřený, všechny články jsou venku a pásek naskočí čerstvý na pondělní ráno, kdy je na webu největší provoz.
-
-> **Pozor na letní čas.** Cron běží v UTC, takže při přechodu na SEČ (poslední říjnovou neděli) se běh sám posune o hodinu dřív. Po přechodu je potřeba cron o hodinu posunout zpět.
-
-Když je potřeba pásek protočit mimo pořadí (mimořádné opatření, velká zpráva ve středu), spusť skill ručně — rutina to nijak nerozbije, jen v neděli najde méně místa.
-
----
+Oprava překlepu = `update`, ne `delete` + `add`. Kontrakt API: [`reference/aktuality-api.md`](reference/aktuality-api.md).
 
 ## Chybové stavy
 
-| Stav | Příčina | Autonomní řešení |
-|---|---|---|
-| `AI_API_KEY není nastavena` | Chybí proměnná | Doplň ji v Environment u Routine, běh ukonči |
-| `HTTP 401` na webhooku | Špatný nebo odvolaný klíč | Ukonči běh, nahlas — nezkoušej jiný endpoint |
-| `Pole text nesmí překročit 200 znaků` | Dlouhý text prošel do API | Nemělo by nastat, `apply` to chytá dřív — zkrať a opakuj |
-| `Chybí povinná pole: label, text` | Prázdná položka v návrhu | Oprav JSON návrhu |
-| Mazání vrací 405 | Někdo odstranil DELETE větev z webhooku | Doplň jen do volných slotů, zbytek vypiš k ručnímu úklidu |
-| `404 Aktualita nenalezena` | Položku mezitím smazal někdo v adminu | Načti pásek znovu (`list`) a pracuj s aktuálními id |
-| Pásek plný a nic neexpirovalo | 5 čerstvých položek už běží | Nic neposílej, napiš jednou větou že není kam |
-| Výpis článků vrátí 100 záznamů | Chybí `limit=10000` | Zopakuj dotaz s limitem |
-| Rešerše nenajde ověřený fakt | Klidný týden | Pásek nech být — radši 3 pravdivé položky než 5 vycucaných |
-| Běh v neděli našel jen 1–2 zprávy | Slabý týden (svátky, okurková sezóna) | Doplň, co je, zbytek nech běžet z minula — starší položka je lepší než prázdné místo |
+| Stav | Co udělat |
+|---|---|
+| `AI_API_KEY není nastavena` / HTTP 401 | Běh ukonči, napiš na první řádek |
+| Mazání vrací 405 | Skript doplní jen volné sloty a vypíše, co smazat ručně v adminu |
+| `404 Aktualita nenalezena` | Spusť znovu `list` a pracuj s aktuálními id |
+| Všechny návrhy duplicitní | Skript nic nepošle, napiš to jednou větou |
+| Slabý týden (1–2 zprávy) | Pošli, co máš. Starší položka je lepší než vymyšlená |
+
+## Testovací režim
+
+`PF_DRY_RUN=1` nebo `--dry-run`: skript nic nezapíše na web a log se necommituje.

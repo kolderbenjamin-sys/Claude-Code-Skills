@@ -532,6 +532,52 @@ def cmd_apply(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+ARTICLES_URL = "https://profifarmar.cz/api/webhook.php?limit=10000"
+KATEGORIE = {1: "ROSTLINNÁ VÝROBA", 2: "ŽIVOČIŠNÁ VÝROBA", 3: "TECHNIKA", 4: "LEGISLATIVA", 5: "TRHY & CENY", 6: "AGROEKOLOGIE"}
+
+
+def _perex(slug: str) -> str:
+    """Perex článku = meta description jeho stránky (výpis API perex nevrací)."""
+    try:
+        req = urllib.request.Request(f"https://profifarmar.cz/clanek/{slug}/", headers={"User-Agent": "pf-ticker/1.0"})
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            html = r.read().decode("utf-8", "replace")
+        m = re.search(r'<meta name="description" content="([^"]*)"', html)
+        import html as _h
+        return _h.unescape(m.group(1)) if m else ""
+    except Exception:
+        return ""
+
+
+def cmd_articles(args: argparse.Namespace) -> int:
+    """Publikované články za posledních N dní s perexem — podklad pro výběr zpráv."""
+    status, data = http("GET", ARTICLES_URL, auth=True)
+    if status != 200 or data is None:
+        die(f"výpis článků selhal (HTTP {status})")
+    rows = data.get("data", data) if isinstance(data, dict) else data
+    since = datetime.now(PRAGUE) - timedelta(days=args.days)
+    out = []
+    for a in rows:
+        if a.get("status") != "published" or not a.get("published_at"):
+            continue
+        try:
+            pub = datetime.fromisoformat(a["published_at"].replace(" ", "T"))
+        except ValueError:
+            continue
+        if pub.tzinfo is None:
+            pub = pub.replace(tzinfo=ZoneInfo("UTC"))
+        if pub < since:
+            continue
+        out.append((pub, a))
+    out.sort(key=lambda x: x[0], reverse=True)
+    print(f"Publikované články za posledních {args.days} dní: {len(out)}")
+    for pub, a in out:
+        print(f"\n- {pub.astimezone(PRAGUE):%d.%m. %H:%M}  {KATEGORIE.get(a.get('category_id'), '?')}  {a['title']}")
+        print(f"  perex: {_perex(a['slug']) or '(nenačetl se)'}")
+        print(f"  https://profifarmar.cz/clanek/{a['slug']}/")
+    return EXIT_OK
+
+
 # --- CLI -------------------------------------------------------------------
 
 
@@ -545,6 +591,10 @@ def main() -> int:
 
     p = sub.add_parser("check", help="ověří, že admin endpoint uznává AI_API_KEY")
     p.set_defaults(func=cmd_check)
+
+    p = sub.add_parser("articles", help="publikované články za posledních N dní s perexem")
+    p.add_argument("--days", type=int, default=7)
+    p.set_defaults(func=cmd_articles)
 
     p = sub.add_parser("add", help="přidá jednu položku")
     p.add_argument("--label", required=True)
@@ -579,6 +629,9 @@ def main() -> int:
     p.set_defaults(func=cmd_apply)
 
     args = parser.parse_args()
+    # PF_DRY_RUN=1 vynutí nanečisto u všech zápisů (testovací úlohy nesmí měnit pásek).
+    if os.environ.get("PF_DRY_RUN") == "1" and hasattr(args, "dry_run"):
+        args.dry_run = True
     return args.func(args)
 
 
