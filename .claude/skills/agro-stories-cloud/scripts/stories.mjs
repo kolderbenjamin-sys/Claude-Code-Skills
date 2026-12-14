@@ -119,7 +119,20 @@ async function fetchArticles() {
 }
 
 // ---------- Buffer (MCP přes JSON-RPC) ----------
+// Buffer hlásí limit požadavků i uvnitř odpovědi (ne jen HTTP 429). Požadavek se pak nezpracoval,
+// takže je bezpečné počkat a zkusit znovu, i u create_post.
+const RATE_RE = /429|rate.?limit|too many requests/i;
 async function buffer(name, a) {
+  let r;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    r = await bufferOnce(name, a);
+    if (!r.error || !RATE_RE.test(r.error) || /NEOPAKUJ/.test(r.error) || attempt === 3) return r;
+    console.log('  ⏳ Buffer hlásí limit požadavků, čekám 75 s');
+    await sleep(75000);
+  }
+  return r;
+}
+async function bufferOnce(name, a) {
   const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: a } });
   let raw = '';
   for (let attempt = 1; attempt <= 3; attempt++) {

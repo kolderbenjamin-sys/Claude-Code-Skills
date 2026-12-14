@@ -92,8 +92,12 @@ node $P run plan.json
 Skript naplánuje IG na 14:30 a FB na 14:31:30 (Praha). Když už je po 14:30, pošle IG ihned
 a FB o 90 s později. Při plné frontě Bufferu pošle post ihned a nahlásí to.
 
-Nikdy nespouštěj `run` dvakrát pro stejný článek. Když `run` skončí chybou sítě, nejdřív
-spusť `candidates`: článek, který už post má, tam nebude.
+Při `PF_DRY_RUN=1` zůstane i tenhle ostrý `run` nanečisto.
+
+Na limit požadavků Bufferu (429) skript čeká sám. Když přesto skončí hláškou o limitu,
+počkej 2 minuty a spusť `run` znovu (nic se neodeslalo). Při jiné chybě sítě nejdřív spusť
+`candidates`: článek, který už post má, tam nebude. Nikdy nespouštěj `run` dvakrát
+pro článek, který už post má.
 
 ## Krok 5 - Shrnutí
 

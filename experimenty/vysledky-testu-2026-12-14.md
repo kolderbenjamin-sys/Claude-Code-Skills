@@ -33,3 +33,10 @@ Další skilly (posts, kampaň, aktuality) navrhuji dělat jen jako A.
 - Běh 1 navrhl 3 položky (2 kola dry-runu, 1 varování u čtyřslovného labelu), běh 2 navrhl 5 položek (bez varování).
 - Shoda: oba vybrali clo na víno, Tatru 7,5 mld a Case IH AF10; historické články správně vyřadili.
 - Nejasnosti opraveny v 39538e6: vybírat 5 položek, výměna čerstvého pásku je v pořádku, max 2 na kategorii, label max 3 slova, navrh.json do kořene repa.
+
+## agro-socials-cloud (posts), varianta A (Haiku, PF_DRY_RUN=1, 2 běhy souběžně)
+
+- Oba běhy prošly, 8 a 9 volání, plán prošel validací napoprvé (bez kola oprav).
+- Oba vybrali stejný článek (EK zákaz klecí, region EU), popisky v limitech, hashtagy správně.
+- Oba narazili na limit požadavků Bufferu (souběžné běhy), skript ho hlásil jako chybu uvnitř odpovědi. Opraveno: všechny tři skripty (posts, stories, reels) teď na limit čekají 75 s a zkusí to až 3×.
+- Živý test --test: IG + FB koncepty v Bufferu prošly, cleanup-test smazal 2.
