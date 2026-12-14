@@ -27,12 +27,16 @@ váháš, ověř `python clanky.py titles --grep "klíčové slovo"`.
 Dva články v jedné dávce nesmí být o tomtéž.
 
 ## 2. Rešerše
-Ke každému tématu 3 nezávislé zdroje (věstníky EU, zprávy výrobců, studie,
-prestižní média), **minimálně 2 z různých webů**, jinak skript dávku odmítne.
+Ke každému tématu **aspoň 2 nezávislé zdroje z různých webů** (3 jsou ideál, ne
+podmínka), jinak skript dávku odmítne. Preferuj věstníky EU, zprávy výrobců, úřady,
+studie, prestižní média.
 České agregátory (agroportal24h.cz apod.) nikdy nejsou jediný zdroj: dohledej
 originál (tisková zpráva výrobce, úřad) a cituj hlavně ten. Když druhý zdroj
-nenajdeš, téma vyměň. URL nikdy nedomýšlej, uváděj jen stránky, které jsi
-otevřel přes WebFetch. Čísla přesně podle zdroje. Když se zdroje
+nenajdeš, téma vyměň. URL nikdy nedomýšlej. Zdroj = stránka, kterou jsi otevřel
+přes WebFetch a ze které fakta opravdu čteš (výpis novinek nebo prázdná stránka
+se nepočítá). Web vrací 403/503 nebo ověřovací stránku → ber ho jako nedostupný,
+zkus jiný, a když druhý zdroj nenajdeš, téma vyměň.
+Kategorie podle hlavního dopadu: ceny a trh = 5 i u zvířat, chov a péče = 2. Čísla přesně podle zdroje. Když se zdroje
 rozcházejí, napiš to nebo číslo vynech.
 
 ## 3. Struktura článku (pole v DAVKA.json)
