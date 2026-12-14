@@ -12,6 +12,8 @@ výhradně z prostředí (na Windows i z User scope v registru), nikdy se nevypi
   python clanky.py list [--status draft] [--no-cover] [--category N]
   python clanky.py get ID
   python clanky.py put ID pole=hodnota [...] [--dry-run]
+  python clanky.py cover ID SOUBOR --alt "popis" [--publish] [--prepsat] [--dry-run]
+                                                 # Cloudinary ČLÁNKY + PUT cover a alt
   python clanky.py delete ID [--dry-run]
 
 PF_DRY_RUN=1 vynutí --dry-run u post/put/delete.
@@ -483,6 +485,89 @@ def cmd_put(a) -> int:
     return 0
 
 
+# ---------- titulní obrázek ----------
+LIMIT_CLOUDINARY = 10_000_000  # free plán bere max 10 MB
+
+
+def priprav_obrazek(path: Path) -> Path:
+    """Vrátí soubor pod 10 MB a nejvýš 2400 px na šířku (JPEG), originál nechá být."""
+    if path.stat().st_size <= LIMIT_CLOUDINARY and path.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):
+        return path
+    try:
+        from PIL import Image  # type: ignore
+    except ImportError:
+        die("obrázek má přes 10 MB a chybí Pillow (pip install pillow)", 2)
+    out = Path("/tmp") / f"{path.stem}_compressed.jpg"
+    img = Image.open(path).convert("RGB")
+    if img.width > 2400:
+        img = img.resize((2400, round(img.height * 2400 / img.width)))
+    for q in (85, 75, 65):
+        img.save(out, "JPEG", quality=q, optimize=True)
+        if out.stat().st_size <= LIMIT_CLOUDINARY:
+            return out
+    die("ani po kompresi není obrázek pod 10 MB", 2)
+    return out
+
+
+def cloudinary_upload(path: Path, public_id: str) -> str:
+    import hashlib
+    import time
+    import uuid
+    env = {k: os.environ.get(k, "") for k in ("CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET")}
+    if not all(env.values()):
+        die("chybí CLOUDINARY_CLOUD_NAME / CLOUDINARY_API_KEY / CLOUDINARY_API_SECRET. Viz SECRETS.md.", 3)
+    params = {"folder": "ČLÁNKY", "overwrite": "true", "public_id": public_id, "timestamp": str(int(time.time()))}
+    sig = hashlib.sha1(("&".join(f"{k}={params[k]}" for k in sorted(params)) + env["CLOUDINARY_API_SECRET"]).encode()).hexdigest()
+    fields = {**params, "api_key": env["CLOUDINARY_API_KEY"], "signature": sig}
+    b = uuid.uuid4().hex
+    body = b"".join(f"--{b}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode() for k, v in fields.items())
+    mime = {".png": "image/png", ".webp": "image/webp"}.get(path.suffix.lower(), "image/jpeg")
+    body += f"--{b}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{path.name}\"\r\nContent-Type: {mime}\r\n\r\n".encode()
+    body += path.read_bytes() + f"\r\n--{b}--\r\n".encode()
+    req = urllib.request.Request(f"https://api.cloudinary.com/v1_1/{env['CLOUDINARY_CLOUD_NAME']}/image/upload", data=body,
+                                 headers={"Content-Type": f"multipart/form-data; boundary={b}"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=180) as r:
+            return json.loads(r.read())["secure_url"]
+    except urllib.error.HTTPError as e:
+        die(f"Cloudinary upload HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:200]}", 4)
+    return ""
+
+
+def cmd_cover(a) -> int:
+    dry = a.dry_run or DRY_ENV
+    src = Path(a.soubor)
+    if not src.is_file():
+        die(f"soubor {src} neexistuje", 2)
+    alt = a.alt.strip()
+    if not 30 <= len(alt) <= 160 or re.match(r"(?i)^(obrázek|fotka|foto|ilustrace)\b", alt):
+        die("alt: 1 česká věta 30 až 160 znaků (ideál 60-125), popis toho, co je vidět, nezačínat Obrázek/Fotka", 2)
+    clanek = find(a.id)
+    if clanek.get("cover_image_url") and not a.prepsat:
+        die("článek už cover má; přepsat jen na pokyn (--prepsat)", 2)
+    if a.publish and clanek.get("status") == "published":
+        a.publish = False
+    soubor = priprav_obrazek(src)
+    slug = clanek.get("slug") or a.id
+    log(f"Článek: {clanek.get('title')} ({clanek.get('status')})")
+    log(f"Soubor: {soubor.name} {soubor.stat().st_size / 1e6:.1f} MB -> Cloudinary ČLÁNKY/{slug[:80]}")
+    if dry:
+        log(f"[dry-run] nic jsem nenahrál; PUT by nastavil cover + alt{' + status published' if a.publish else ''}")
+        return 0
+    url = cloudinary_upload(soubor, slug[:80])
+    payload = {"id": a.id, "cover_image_url": url, "cover_image_alt": alt}
+    if a.publish:
+        payload["status"] = "published"
+    status, data = http("PUT", API, payload)
+    msg = data.get("message", "") if isinstance(data, dict) else str(data)
+    if status != 200 or "Nebyly provedeny" in msg:
+        die(f"PUT nic nezapsal (HTTP {status}): {msg}; obrázek je na {url}", 2)
+    po = find(a.id)
+    ok = po.get("cover_image_url") == url
+    print("RESULT " + json.dumps({"ok": ok, "id": a.id, "cover_image_url": url, "status": po.get("status")}, ensure_ascii=False))
+    return 0 if ok else 2
+
+
 def cmd_delete(a) -> int:
     x = find(a.id)
     if a.dry_run or DRY_ENV:
@@ -506,6 +591,9 @@ def main() -> int:
     p.add_argument("--category", type=int); p.set_defaults(fn=cmd_list)
     p = sub.add_parser("get"); p.add_argument("id"); p.set_defaults(fn=cmd_get)
     p = sub.add_parser("put"); p.add_argument("id"); p.add_argument("fields", nargs="+"); p.add_argument("--dry-run", action="store_true"); p.set_defaults(fn=cmd_put)
+    p = sub.add_parser("cover"); p.add_argument("id"); p.add_argument("soubor"); p.add_argument("--alt", required=True)
+    p.add_argument("--publish", action="store_true"); p.add_argument("--prepsat", action="store_true")
+    p.add_argument("--dry-run", action="store_true"); p.set_defaults(fn=cmd_cover)
     p = sub.add_parser("delete"); p.add_argument("id"); p.add_argument("--dry-run", action="store_true"); p.set_defaults(fn=cmd_delete)
     a = ap.parse_args()
     return a.fn(a)

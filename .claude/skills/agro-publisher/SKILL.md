@@ -33,6 +33,7 @@ python3 $S put ID status=published --dry-run
 python3 $S put ID meta_title="..." meta_description="..."
 python3 $S put ID tags='["a","b"]'
 python3 $S delete ID --dry-run
+python3 $S cover ID SOUBOR --alt "popis" --dry-run   # titulní obrázek, viz agro-cover-image
 ```
 - `put` zná jen pole: title, perex, body, category_id, tags, status, meta_title,
   meta_description, cover_image_url, cover_image_alt. Jiné odmítne (API by jinak vrátilo
