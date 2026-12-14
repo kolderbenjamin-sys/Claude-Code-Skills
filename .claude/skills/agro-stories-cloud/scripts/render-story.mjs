@@ -2,7 +2,8 @@
 // ProfiFarmář — render a 1080x1920 Instagram/Facebook story PNG from an article.
 //
 // Usage: node render-story.mjs <input.json> <output.png>
-//   input.json: { titulek, kategorie, datum, coverPath, assetsDir }
+//   input.json: { titulek, kategorie, datum, coverPath, assetsDir, format? }
+//   format: "feed" = 1080x1334 feed post (agro-socials-cloud), jinak story 1080x1920
 //
 // Every asset (fonts, cover) is inlined as a data: URI, so Chromium renders
 // fully offline and the output is byte-stable for the same input.
@@ -53,6 +54,10 @@ function chromiumPath() {
 
 const b64 = (p) => readFileSync(p).toString('base64');
 const font = (f) => `data:font/ttf;base64,${b64(join(A, f))}`;
+// Česká typografie: jednopísmenné předložky a čísla s jednotkou se nedělí na konci řádku.
+const nbsp = (s) => String(s)
+  .replace(/(^|[\s\u00a0])([kvszouiaKVSZOUIA]) /g, '$1$2\u00a0')
+  .replace(/(\d) (?=[\p{L}%])/gu, '$1\u00a0');
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
 // Sniff the cover by magic bytes — Profifarmar serves .png URLs that are sometimes JPEG.
@@ -75,8 +80,9 @@ const C = {
   footer: '#2A261F',
 };
 
+const FEED = cfg.format === 'feed';
 const M = {
-  W: 1080, H: 1920,
+  W: 1080, H: FEED ? 1334 : 1920,
   marginX: 60,
   textW: 954,          // 60 → 1014, same as the feed post
   ruleH: 7,            // gold divider, full-bleed
@@ -84,9 +90,9 @@ const M = {
   dateGap: 35,         // date ink → headline ink
   hairlineGap: 60,     // headline ink → hairline
   footerGap: 24,       // hairline → footer ink
-  footerBottom: 1709,  // last ink row before IG's ~200px reply-bar zone
-  panelTopMin: 900,
-  panelTopMax: 1240,
+  footerBottom: FEED ? 1300 : 1709,  // last ink row before IG's ~200px reply-bar zone
+  panelTopMin: FEED ? 600 : 900,
+  panelTopMax: FEED ? 790 : 1240,
   pillH: 60,
   pillGap: 31,         // pill bottom → top of the gold divider
   sizeMax: 80,
@@ -140,7 +146,7 @@ const html = `<!doctype html><html lang="cs"><head><meta charset="utf-8">
   <div id="pill">${esc(cfg.kategorie)}</div>
   <div id="rule"></div>
   <div id="panel"></div>
-  <div id="textblock"><div id="datum">${esc(cfg.datum)}</div><div id="titulek">${esc(cfg.titulek)}</div></div>
+  <div id="textblock"><div id="datum">${esc(cfg.datum)}</div><div id="titulek">${esc(nbsp(cfg.titulek))}</div></div>
   <div id="hairline"></div>
   <div id="footer"><span class="l">↗ profifarmar.cz</span><span class="r">VÍCE V ČLÁNKU</span></div>
 </body></html>`;
