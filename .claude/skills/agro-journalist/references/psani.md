@@ -26,18 +26,34 @@ s jiným úhlem (typicky veletrhy: Země živitelka, EuroTier, Agritechnica). Kd
 váháš, ověř `python clanky.py titles --grep "klíčové slovo"`.
 Dva články v jedné dávce nesmí být o tomtéž.
 
-## 2. Rešerše
-Ke každému tématu **aspoň 2 nezávislé zdroje z různých webů** (3 jsou ideál, ne
-podmínka), jinak skript dávku odmítne. Preferuj věstníky EU, zprávy výrobců, úřady,
-studie, prestižní média.
-České agregátory (agroportal24h.cz apod.) nikdy nejsou jediný zdroj: dohledej
-originál (tisková zpráva výrobce, úřad) a cituj hlavně ten. Když druhý zdroj
-nenajdeš, téma vyměň. URL nikdy nedomýšlej. Zdroj = stránka, kterou jsi otevřel
-přes WebFetch a ze které fakta opravdu čteš (výpis novinek nebo prázdná stránka
-se nepočítá). Web vrací 403/503 nebo ověřovací stránku → ber ho jako nedostupný,
-zkus jiný, a když druhý zdroj nenajdeš, téma vyměň.
-Kategorie podle hlavního dopadu: ceny a trh = 5 i u zvířat, chov a péče = 2. Čísla přesně podle zdroje. Když se zdroje
-rozcházejí, napiš to nebo číslo vynech.
+## 2. Rešerše a ozdrojování
+Každé číslo, jméno a datum musí jít dohledat v uvedeném zdroji.
+
+**Typy zdrojů** (pole `typ`):
+| typ | co to je | příklad |
+|---|---|---|
+| urad | úřad, EU, legislativa, statistika | mze.gov.cz, szif.cz, pgrlf.cz, eagri.cz, eur-lex.europa.eu, czso.cz |
+| vyrobce | tisková zpráva nebo web výrobce | deere.com, fendt.com, krone.de |
+| vyzkum | studie, výzkumný ústav, univerzita | vurv.cz, mendelu.cz, intersucho.cz |
+| media | redakční médium | zemedelec.cz, mechanizaceweb.cz, agrarheute.com |
+| agregator | přebírá cizí zprávy | agroportal24h.cz, infodnes.cz |
+
+**Pravidla** (skript je kontroluje):
+- Aspoň 2 zdroje z různých webů: buď 2 nezávislé (ne agregátory), nebo originál
+  (urad / vyrobce / vyzkum) plus další zdroj. Agregátor sám nikdy nestačí.
+- Vždy dohledej **originál**: u zprávy z agregátoru najdi tiskovou zprávu výrobce nebo úřadu.
+- **Dotace, legislativa, programy (PGRLF, SZIF, MZe, SZP)**: povinný zdroj úřadu
+  s datem z letošního roku. Čísla (sazby, úroky, termíny, alokace) ber jen z něj,
+  nikdy z média ani ze starších ročníků. Když se zdroje rozcházejí, platí úřad.
+- Datum zdroje = datum vydání (RRRR-MM-DD), ne dnešek. Zdroj starší než rok jen
+  u historických témat (pak tag `historie`).
+- URL nikdy nedomýšlej. Zdroj = stránka otevřená přes WebFetch, ze které fakta
+  opravdu čteš (výpis novinek ani prázdná stránka se nepočítá). Web vrací 403/503
+  nebo ověřovací stránku → zkus jiný, a když druhý zdroj nenajdeš, téma vyměň.
+- Odstavec „Zdroje“ do body nepiš. Skript ho doplní jednotně ze seznamu `zdroje`.
+
+Kategorie podle hlavního dopadu: ceny a trh = 5 i u zvířat, chov a péče = 2,
+dotace a předpisy = 4.
 
 ## 3. Struktura článku (pole v DAVKA.json)
 | Pole | Pravidlo |
@@ -46,7 +62,8 @@ rozcházejí, napiš to nebo číslo vynech.
 | perex | 1 až 2 souvislé věty, bez HTML, max 300 znaků; v body se neopakuje |
 | meta_title | max 60 znaků, klíčové slovo na začátku; unikátní na celém webu |
 | meta_description | 150 až 160 znaků, konkrétní číslo nebo přínos, ne opsaný perex, nic neslibuje navíc |
-| body | čisté HTML, 200 až 400 slov, začíná `<h2>`, 3 až 4 odstavce s podnadpisy `<h2>` a `<p>`, na konci `<p><em>Zdroje:</em> <a href="plná-url">doména.cz</a>, ...</p>` |
+| body | čisté HTML, 200 až 400 slov, začíná `<h2>`, 3 až 4 odstavce s podnadpisy `<h2>` a `<p>`, **bez** odstavce Zdroje |
+| zdroje | seznam `{"url", "nazev", "typ", "datum"}`, viz část 2; nazev = krátký název média nebo úřadu |
 | category_id | 1 Rostlinná, 2 Živočišná, 3 Technika, 4 Legislativa, 5 Trhy & ceny, 6 Agroekologie |
 | tags | 3 až 6 krátkých štítků malými písmeny |
 
@@ -71,8 +88,12 @@ tučný souhrn. Kurzíva jen `<em>`.
   "perex": "Americká firma NEXAT sklidila v Brazílii 637 tun sóji za 8 hodin. Pomohl modul NEXCO se spotřebou 7,5 l/ha.",
   "meta_title": "Světový rekord ve sklizni sóji: 637 tun za 8 hodin",
   "meta_description": "Modul NEXCO od firmy NEXAT sklidil v brazilské Bahii 637 tun sóji za osm hodin při spotřebě 7,5 l/ha. Co za rekordem stojí a co znamená pro sklizeň.",
-  "body": "<h2>Rekord v Bahii</h2><p>...</p><h2>Klíčová čísla</h2><p>...</p><h2>Technika za úspěchem</h2><p>...</p><p><em>Zdroje:</em> <a href=\"https://www.nexat.de/...\">nexat.de</a>, <a href=\"https://...\">...</a></p>",
+  "body": "<h2>Rekord v Bahii</h2><p>...</p><h2>Klíčová čísla</h2><p>...</p><h2>Technika za úspěchem</h2><p>...</p>",
   "category_id": 3,
-  "tags": ["sklizeň", "sója", "nexat", "rekord"]
+  "tags": ["sklizeň", "sója", "nexat", "rekord"],
+  "zdroje": [
+    {"url": "https://www.nexat.de/news/...", "nazev": "NEXAT", "typ": "vyrobce", "datum": "2026-11-28"},
+    {"url": "https://www.agrarheute.com/...", "nazev": "agrarheute", "typ": "media", "datum": "2026-11-30"}
+  ]
 }]}
 ```

@@ -51,6 +51,9 @@ python3 $S delete ID --dry-run
    surové URL zdrojů → `<a href="url">doména</a>`. Tučný souhrn na začátku body vyhoď.
    Chybí meta tagy nebo kategorie → doplní je Sonnet.
 3. Ulož jako `/tmp/davka.json` ve formátu `{"clanky": [...]}` (viz psani.md, část 5).
+   Doc v novém formátu má řádky `ZDROJ: typ | datum | url | název`, z nich udělej pole `zdroje`
+   a odstavec Zdroje z body vyhoď. Starý doc (zdroje jen jako odkazy v body) nech, jak je,
+   a k článku přidej `"stary_format": true`.
 4. `python3 $S post /tmp/davka.json --dry-run`, oprav chyby, pak bez `--dry-run`.
    Články vzniknou jako draft. HTTP 500 = stejný slug, uprav titulek.
 5. Lokálně na Windows po úspěchu toast přes `mcp__Windows-MCP__Notification`

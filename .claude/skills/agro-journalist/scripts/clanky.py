@@ -16,7 +16,9 @@ výhradně z prostředí (na Windows i z User scope v registru), nikdy se nevypi
 PF_DRY_RUN=1 vynutí --dry-run u post/put/delete.
 
 Formát DAVKA.json: {"clanky": [{"title", "perex", "meta_title", "meta_description",
-"body", "category_id", "tags": [..]}]}. Status se nezadává, POST je vždy draft.
+"body" (bez odstavce Zdroje), "category_id", "tags": [..], "zdroje": [{"url", "nazev",
+"typ": urad|vyrobce|vyzkum|media|agregator, "datum": "RRRR-MM-DD"}]}]}. Odstavec Zdroje do body
+doplní skript jednotně ze seznamu zdroje. Status se nezadává, POST je vždy draft.
 """
 from __future__ import annotations
 
@@ -123,8 +125,116 @@ def strip_tags(s: str) -> str:
     return html.unescape(re.sub(r"<[^>]+>", " ", s or ""))
 
 
+# ---------- zdroje (ozdrojování) ----------
+TYPY = {"urad", "vyrobce", "vyzkum", "media", "agregator"}
+PRIMARNI = {"urad", "vyrobce", "vyzkum"}
+URAD_DOMENY = ("gov.cz", "eagri.cz", "szif.cz", "pgrlf.cz", "czso.cz", "europa.eu", "ukzuz.cz",
+               "agrovoz.cz", "mze.cz", "cuzk.cz", "chmi.cz", "intersucho.cz", "fao.org", "oecd.org", "usda.gov")
+AGREGATORY = ("agroportal24h.cz", "infodnes.cz", "agroportal.cz", "zemedelstvi.cz", "news.google.com")
+DOTACE_RE = re.compile(r"dotac|podpor[auy]|pgrlf|szif|výzv|program rozvoje|strategick[ýé] plán|kotlík|\b\d{1,2}\.\d{1,2}\b", re.I)
+
+
+def domena(url: str) -> str:
+    m = re.match(r"https?://([^/?#]+)", url or "")
+    return re.sub(r"^www\.", "", m.group(1).lower()) if m else ""
+
+
+def je_dotace(a: dict) -> bool:
+    return str(a.get("category_id")) == "4" or bool(DOTACE_RE.search(f"{a.get('title', '')} {a.get('perex', '')}"))
+
+
+def zdroje_html(zdroje: list[dict]) -> str:
+    odkazy = ", ".join(f'<a href="{html.escape(z["url"], quote=True)}">{html.escape(z.get("nazev") or domena(z["url"]))}</a>'
+                       for z in zdroje)
+    return f"<p><em>Zdroje:</em> {odkazy}</p>"
+
+
+def check_zdroje(a: dict, p: str, net: bool) -> tuple[list[str], list[str]]:
+    err, warn = [], []
+    zdroje = a.get("zdroje")
+    if not zdroje and a.get("stary_format"):
+        d = {domena(u) for u in re.findall(r'<a href="(https?://[^"]+)"', a.get("body") or "")}
+        if len(d) < 2:
+            return [f"{p}: starý formát má zdroje jen z {len(d)} webu"], []
+        return [], [f"{p}: starý formát zdrojů (bez typů a dat), kontrola jen počtu webů"]
+    if not isinstance(zdroje, list) or not zdroje:
+        return [f"{p}: chybí pole zdroje (seznam {{url, nazev, typ, datum}})"], []
+    if "<em>Zdroje:</em>" in (a.get("body") or ""):
+        err.append(f"{p}: odstavec Zdroje do body nepiš, skript ho doplní ze seznamu zdroje")
+    rok = datetime.now().year
+    urls, primarni, domeny, vsechny, urad_letos = set(), 0, set(), set(), False
+    for j, z in enumerate(zdroje, 1):
+        q = f"{p} zdroj {j}"
+        url = (z.get("url") or "").strip()
+        if not re.match(r"https?://[^/]+\.[a-z]{2,}", url):
+            err.append(f"{q}: neplatná url"); continue
+        if url in urls:
+            err.append(f"{q}: stejná url dvakrát")
+        urls.add(url)
+        d = domena(url)
+        typ = (z.get("typ") or "").strip()
+        if typ not in TYPY:
+            err.append(f"{q}: typ musí být jeden z {', '.join(sorted(TYPY))}")
+        if d.endswith(AGREGATORY):
+            typ = "agregator"
+        elif d.endswith(URAD_DOMENY) and typ not in PRIMARNI:
+            typ = "urad"
+        z["typ"] = typ
+        if not z.get("nazev"):
+            z["nazev"] = d
+        datum = str(z.get("datum") or "")
+        m = re.match(r"^(\d{4})(-\d{2})?(-\d{2})?$", datum)
+        if not m:
+            err.append(f"{q} ({d}): chybí datum zdroje ve tvaru RRRR-MM-DD (datum vydání, ne dnešek)")
+        else:
+            stari = (datetime.now() - datetime.strptime(m.group(1) + (m.group(2) or "-01") + (m.group(3) or "-01"), "%Y-%m-%d")).days
+            if stari < -2:
+                err.append(f"{q} ({d}): datum {datum} je v budoucnu")
+            elif stari > 365 and "historie" not in [t.lower() for t in a.get("tags") or []]:
+                warn.append(f"{q} ({d}): zdroj je starší než rok ({datum}), ověř aktuálnost nebo dej tag historie")
+            if typ == "urad" and int(m.group(1)) >= rok:
+                urad_letos = True
+        if typ in PRIMARNI:
+            primarni += 1
+        vsechny.add(d)
+        if typ != "agregator":
+            domeny.add(d)
+        if net:
+            st = url_status(url)
+            if st and st >= 400 and st not in (401, 403, 429):
+                err.append(f"{q}: {url} vrací HTTP {st}")
+            elif not st:
+                warn.append(f"{q}: {d} se nepodařilo ověřit (síť)")
+    if len(domeny) < 2 and not (primarni and len(vsechny) >= 2):
+        err.append(f"{p}: potřeba 2 zdroje z různých webů: buď 2 nezávislé, nebo originál (úřad, výrobce, výzkum) + další; agregátor sám nestačí")
+    if je_dotace(a):
+        if not urad_letos:
+            err.append(f"{p}: dotace/legislativa potřebuje primární zdroj úřadu (MZe, SZIF, PGRLF, EU) z letošního roku")
+    elif primarni == 0:
+        warn.append(f"{p}: žádný primární zdroj (úřad, výrobce, výzkum), zkus dohledat originál")
+    return err, warn
+
+
+_STATUS: dict[str, int | None] = {}
+
+
+def url_status(url: str) -> int | None:
+    if url in _STATUS:
+        return _STATUS[url]
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (profifarmar-skill)"}, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            st = r.status
+    except urllib.error.HTTPError as e:
+        st = e.code
+    except Exception:
+        st = None
+    _STATUS[url] = st
+    return st
+
+
 # ---------- validace ----------
-def check_article(a: dict, idx: int) -> tuple[list[str], list[str]]:
+def check_article(a: dict, idx: int, net: bool = False) -> tuple[list[str], list[str]]:
     err, warn = [], []
     p = f"článek {idx}"
     for f in ("title", "perex", "meta_title", "meta_description", "body", "category_id"):
@@ -155,12 +265,6 @@ def check_article(a: dict, idx: int) -> tuple[list[str], list[str]]:
         err.append(f"{p}: body potřebuje aspoň 2 podnadpisy <h2>")
     if "<p>" not in body:
         err.append(f"{p}: body nemá odstavce <p>")
-    if not re.search(r'<a href="https?://', body):
-        err.append(f"{p}: chybí klikatelné zdroje <a href=\"https://...\">")
-    else:
-        domeny = {re.sub(r"^www\.", "", d) for d in re.findall(r'<a href="https?://([^/"]+)', body)}
-        if len(domeny) < 2:
-            err.append(f"{p}: zdroje jen z 1 webu ({', '.join(domeny)}), potřeba aspoň 2 různé, ideálně výrobce nebo úřad")
     n = len(strip_tags(body).split())
     if not 200 <= n <= 450:
         err.append(f"{p}: body má {n} slov (má být 200 až 400)")
@@ -181,16 +285,17 @@ def check_article(a: dict, idx: int) -> tuple[list[str], list[str]]:
     tags = a.get("tags") or []
     if not isinstance(tags, list) or not 2 <= len(tags) <= 8:
         warn.append(f"{p}: tags má být seznam 2 až 8 štítků")
-    return err, warn
+    e, w = check_zdroje(a, p, net)
+    return err + e, warn + w
 
 
-def validate_batch(batch: dict, existing: list[dict] | None) -> tuple[list[str], list[str]]:
+def validate_batch(batch: dict, existing: list[dict] | None, net: bool = False) -> tuple[list[str], list[str]]:
     clanky = batch.get("clanky") if isinstance(batch, dict) else None
     if not clanky:
         return ["soubor nemá pole clanky se seznamem článků"], []
     err, warn = [], []
     for i, a in enumerate(clanky, 1):
-        e, w = check_article(a, i)
+        e, w = check_article(a, i, net)
         err += e
         warn += w
     from collections import Counter
@@ -233,14 +338,20 @@ def print_result(err: list[str], warn: list[str]) -> None:
     log(f"Výsledek: {len(err)} chyb, {len(warn)} varování")
 
 
+def plne_body(c: dict) -> str:
+    return c["body"].rstrip() + (zdroje_html(c["zdroje"]) if c.get("zdroje") else "")
+
+
 def write_markdown(batch: dict, out_dir: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"Články_{datetime.now():%d_%m_%Y}.md"
     parts = []
     for i, a in enumerate(batch["clanky"], 1):
         parts.append(f"---ČLÁNEK {i}---\n*{a['title']}*\n\nPEREX: {a['perex']}\n\nMETA_TITLE: {a['meta_title']}\n"
-                     f"META_DESCRIPTION: {a['meta_description']}\nKATEGORIE: {a['category_id']} | TAGY: {', '.join(a.get('tags') or [])}\n\n"
-                     f"{a['body']}\n---KONEC ČLÁNKU {i}---")
+                     f"META_DESCRIPTION: {a['meta_description']}\nKATEGORIE: {a['category_id']} | TAGY: {', '.join(a.get('tags') or [])}\n"
+                     + "".join(f"ZDROJ: {z.get('typ')} | {z.get('datum')} | {z.get('url')} | {z.get('nazev')}\n" for z in a.get('zdroje') or [])
+                     + "\n"
+                     f"{plne_body(a)}\n---KONEC ČLÁNKU {i}---")
     path.write_text("\n\n".join(parts) + "\n", encoding="utf-8")
     return path
 
@@ -269,7 +380,7 @@ def cmd_titles(a) -> int:
 
 def cmd_validate(a) -> int:
     batch = load_batch(a.file)
-    err, warn = validate_batch(batch, all_articles())
+    err, warn = validate_batch(batch, all_articles(), net=not a.no_net)
     print_result(err, warn)
     return 0 if not err else 2
 
@@ -278,7 +389,7 @@ def cmd_post(a) -> int:
     dry = a.dry_run or DRY_ENV
     batch = load_batch(a.file)
     existing = all_articles()
-    err, warn = validate_batch(batch, existing)
+    err, warn = validate_batch(batch, existing, net=True)
     print_result(err, warn)
     if err:
         log("[CLANKY] Nic jsem neodeslal, nejdřív oprav chyby.")
@@ -291,7 +402,8 @@ def cmd_post(a) -> int:
         return 0
     ids, problems = [], []
     for i, c in enumerate(batch["clanky"], 1):
-        payload = {k: c[k] for k in ("title", "perex", "body", "meta_title", "meta_description", "tags") if k in c}
+        payload = {k: c[k] for k in ("title", "perex", "meta_title", "meta_description", "tags") if k in c}
+        payload["body"] = plne_body(c)
         payload["category_id"] = int(c["category_id"])
         payload["status"] = "draft"
         status, data = http("POST", API, payload)
@@ -379,7 +491,7 @@ def main() -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check").set_defaults(fn=cmd_check)
     p = sub.add_parser("titles"); p.add_argument("--grep"); p.add_argument("--status", default="all"); p.set_defaults(fn=cmd_titles)
-    p = sub.add_parser("validate"); p.add_argument("file"); p.set_defaults(fn=cmd_validate)
+    p = sub.add_parser("validate"); p.add_argument("file"); p.add_argument("--no-net", action="store_true"); p.set_defaults(fn=cmd_validate)
     p = sub.add_parser("post"); p.add_argument("file"); p.add_argument("--dry-run", action="store_true")
     p.add_argument("--out", default="clanky-out"); p.set_defaults(fn=cmd_post)
     p = sub.add_parser("list"); p.add_argument("--status"); p.add_argument("--no-cover", action="store_true")

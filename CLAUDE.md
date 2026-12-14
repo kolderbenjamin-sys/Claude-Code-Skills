@@ -115,12 +115,20 @@ Obrázek doplní uživatel ručně nebo pozdější běh `agro-cover-image-gemin
 
 ## 5. Brandová pravidla
 
-Psaní názvu `ProfiFarmář`, brandové barvy, logo a formáty pro sociální sítě popisuje
+Psaní názvu `Profi Farmář`, brandové barvy, logo a formáty pro sociální sítě popisuje
 [`BRAND.md`](BRAND.md). Platí pro všechno, co uvidí čtenář — texty příspěvků, Canva
 vizuály, story i titulní obrázky.
 
-## 6. Co v repu není
+## 6. Logy a paměť proti duplicitám
 
-`agro-aktuality` a `agro-stories-cloud` si vedou logy v kořeni repa
-(`posted-ticker-log.json`, `posted-stories-log.json`) — paměť proti duplicitám.
-Ty logy se commitují; bez nich si běh v čerstvém kontejneru nic nepamatuje.
+- `posted-ticker-log.json` (agro-aktuality) a `posted-kampan-log.json` (profifarmar-kampan)
+  se zapisují a commitují do `main`.
+- `posted-stories-log.json` a `posted-social-log.json` jsou zmrazená historie ze starých
+  úloh, nové skripty je jen čtou. Co už vyšlo, poznají z Bufferu podle názvu souboru
+  (`story_`, `social_`, `reel_` + `YYYY-MM_<id článku>`).
+
+## 7. Testovací režimy
+
+Všechny skripty denních úloh znají `PF_DRY_RUN=1` (nic se nenahraje ani nezveřejní)
+a stories/posts/reels i `PF_TEST=1` (koncepty v Bufferu s tagem TEST-HAIKU, smaže je
+`stories.mjs cleanup-test`). Testovací články se na web nikdy neposílají.
