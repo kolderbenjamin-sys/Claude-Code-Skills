@@ -26,3 +26,10 @@ Každá varianta 3 běhy na Haiku, nanečisto (`PF_DRY_RUN=1`), proti živým da
 **A.** Stejný výsledek ve všech bězích, poloviční počet kroků, méně tokenů a chyby v mechanice nejdou udělat (skript je hlídá).
 B funguje, ale Haiku u něj improvizuje (vlastní pomocné soubory, opakování po chybě), a to je v neobsluhovaném běhu riziko.
 Další skilly (posts, kampaň, aktuality) navrhuji dělat jen jako A.
+
+## agro-aktuality, varianta A (Haiku, PF_DRY_RUN=1, 2 běhy)
+
+- Oba běhy prošly bez chyby, 7 a 9 volání nástrojů, žádná rešerše (vlastních článků dost).
+- Běh 1 navrhl 3 položky (2 kola dry-runu, 1 varování u čtyřslovného labelu), běh 2 navrhl 5 položek (bez varování).
+- Shoda: oba vybrali clo na víno, Tatru 7,5 mld a Case IH AF10; historické články správně vyřadili.
+- Nejasnosti opraveny v 39538e6: vybírat 5 položek, výměna čerstvého pásku je v pořádku, max 2 na kategorii, label max 3 slova, navrh.json do kořene repa.
