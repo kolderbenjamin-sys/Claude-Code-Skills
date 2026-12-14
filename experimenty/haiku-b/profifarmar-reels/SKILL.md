@@ -25,7 +25,7 @@ cd ~ && rm -rf Claude-Code-Skills
 git clone https://github.com/kolderbenjamin-sys/Claude-Code-Skills.git
 cd Claude-Code-Skills && git checkout -B main origin/main
 for v in AI_API_KEY BUFFER_API_KEY CLOUDINARY_CLOUD_NAME CLOUDINARY_API_KEY CLOUDINARY_API_SECRET; do
-  [ -n "${!v:-}" ] && echo "$v OK" || echo "$v CHYBI"; done
+  [ -n "${!v:-}" ] && echo "$v OK" || { echo "$v CHYBI"; exit 1; }; done
 ```
 
 Chybí proměnná nebo selhal klon = konec, notifikace (krok 7).
@@ -77,7 +77,9 @@ do shrnutí a skonči bez notifikace.
 
 ## Krok 3 - Texty
 
-Otevři `https://profifarmar.cz/clanek/<slug>/` a přečti titulek a perex. Napiš:
+Perex vezmi z meta popisu stránky:
+`curl -s https://profifarmar.cz/clanek/<slug>/ | grep -o '<meta name="description" content="[^"]*"'`
+Napiš:
 - **TITULEK**: ~50 znaků, max 60. Čísla zachovej, žádné `…`, neusekávej uprostřed slova.
 - **FAKT**: jedna věta, max 200 znaků, fakt z titulku nebo perexu. Nic nedomýšlej. Bez hashtagů a emoji.
 - **POPISEK** = FAKT + prázdný řádek + `Více si přečtěte v našem novém článku na profifarmar.cz`

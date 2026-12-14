@@ -42,7 +42,7 @@ Když `RESULT` má `"skip":true` → dnes reel není. Napiš důvod do shrnutí 
 
 ## Krok 3 - Plán
 
-Otevři odkaz `Článek:` z výstupu Kroku 2 a přečti titulek a perex (první odstavec). Z nich napiš:
+Z výstupu Kroku 2 vezmi titulek (`→ VYBRAT`) a řádek `Perex:`. Když perex chybí, otevři odkaz `Článek:`. Napiš:
 
 - **titulek**: cíl **~50 znaků**, tvrdé maximum 60. Zachovej čísla a hlavní sdělení. Neusekávej
   uprostřed slova, nepiš `…` ani `...`.

@@ -227,10 +227,18 @@ async function candidates() {
   const pick = rows.find((r) => !r.has_reel) ?? null;
   console.log(`Okno ${pragueParts(from).date} 18:00 → teď. Článků v okně: ${rows.length}`);
   for (const r of rows) console.log(`  ${r === pick ? '→ VYBRAT' : r.has_reel ? '  má reel' : '        '}  tier ${r.tier}  ${r.published}  ${r.kategorie}  [${r.title_len} zn.]  ${r.title}  (id ${r.id})`);
-  if (pick) console.log(`Článek: https://profifarmar.cz/clanek/${pick.slug}/`);
+  let perex = null;
+  if (pick) {
+    console.log(`Článek: https://profifarmar.cz/clanek/${pick.slug}/`);
+    try {
+      const html = await (await fetch(`https://profifarmar.cz/clanek/${pick.slug}/`, { signal: AbortSignal.timeout(30000) })).text();
+      perex = /<meta name="description" content="([^"]*)"/.exec(html)?.[1]?.replace(/&quot;/g, '"').replace(/&amp;/g, '&') ?? null;
+    } catch { /* perex je jen pomůcka */ }
+    console.log(`Perex: ${perex ?? '(nenačetl se, otevři odkaz)'}`);
+  }
   if (!pick) console.log(rows.length ? 'Všechny články v okně už reel mají → dnes skip.' : 'Žádný publikovaný článek v okně → dnes skip.');
   const tierName = { 1: 'brand (technika značky)', 2: 'technika bez značky', 3: 'obecný článek' };
-  out({ ok: true, pick: pick && { id: pick.id, title: pick.title, url: `https://profifarmar.cz/clanek/${pick.slug}/`, tier: pick.tier, tier_name: tierName[pick.tier] }, skip: !pick, in_window: rows.length }, 0);
+  out({ ok: true, pick: pick && { id: pick.id, title: pick.title, perex, url: `https://profifarmar.cz/clanek/${pick.slug}/`, tier: pick.tier, tier_name: tierName[pick.tier] }, skip: !pick, in_window: rows.length }, 0);
 }
 
 function validatePlan(p, a) {

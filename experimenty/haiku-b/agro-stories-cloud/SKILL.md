@@ -28,7 +28,7 @@ cd ~ && rm -rf Claude-Code-Skills
 git clone https://github.com/kolderbenjamin-sys/Claude-Code-Skills.git
 cd Claude-Code-Skills && git checkout -B main origin/main
 for v in AI_API_KEY BUFFER_API_KEY CLOUDINARY_CLOUD_NAME CLOUDINARY_API_KEY CLOUDINARY_API_SECRET; do
-  [ -n "${!v:-}" ] && echo "$v OK" || echo "$v CHYBI"; done
+  [ -n "${!v:-}" ] && echo "$v OK" || { echo "$v CHYBI"; exit 1; }; done
 jq length posted-stories-log.json
 ```
 
