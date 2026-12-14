@@ -13,6 +13,7 @@ Pravidla skriptu:
 - Každý příkaz končí řádkem `RESULT {...}`. Řiď se jím.
 - Exit `0` = v pořádku, `2` = hotovo s problémy (řádky `HLÁSIT:`), `1` = selhalo.
 - Nikdy nevolej Buffer ani Cloudinary sám mimo skript. Nikdy nespouštěj `run` dvakrát.
+- Když Buffer hlásí limit požadavků (429), skript sám počká a zkusí znovu. Ty nic neopakuj.
 
 Všechny příkazy spouštěj z kořene repa `Claude-Code-Skills`.
 
@@ -48,8 +49,8 @@ Otevři odkaz `Článek:` z výstupu Kroku 2 a přečti titulek a perex (první 
 - **fakt**: jedna věta, nejvýš 200 znaků, konkrétní fakt z titulku nebo perexu. Nic nedomýšlej a
   nepřeháněj. Bez hashtagů, emoji a odkazu. Uzavírací větu
   `Více si přečtěte v našem novém článku na profifarmar.cz` přidá skript sám.
-- **region**: `ČR` (výchozí), `EU` u celoevropských témat, název země velkými písmeny (`FRANCIE`),
-  když je článek hlavně o jedné cizí zemi.
+- **region** (kde se zpráva odehrává): jedna cizí země → ta země velkými (`SLOVENSKO`, `USA`);
+  téma celé EU → `EU`; všechno ostatní včetně globálních značek prodávaných u nás → `ČR`.
 
 ```bash
 cat > /tmp/reel.json <<'JSON'

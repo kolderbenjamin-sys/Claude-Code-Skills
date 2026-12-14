@@ -12,7 +12,7 @@
 // Exit kódy: 0 = OK, 1 = selhalo (nic nevyšlo), 2 = hotovo s problémy (řádky HLÁSIT:).
 // PF_DRY_RUN=1 v prostředí vynutí dry-run (testovací úlohy nesmí nic vydat).
 
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -87,6 +87,13 @@ async function buffer(name, a) {
     try {
       const r = await fetch(BUFFER, { method: 'POST', headers: { Authorization: `Bearer ${process.env.BUFFER_API_KEY}`, 'Content-Type': 'application/json', Accept: 'text/event-stream, application/json' }, body, signal: AbortSignal.timeout(120000) });
       raw = await r.text();
+      // 429 = Buffer požadavek nezpracoval, takže je bezpečné počkat a zkusit znovu (i u create_post).
+      if (r.status === 429 && attempt < 3) {
+        const wait = Math.min(Number(r.headers.get('retry-after')) || 60, 180);
+        console.log(`  ⏳ Buffer 429 (limit požadavků), čekám ${wait} s`);
+        await sleep(wait * 1000);
+        continue;
+      }
       break;
     } catch (e) {
       if (name === 'create_post') return { error: `timeout/síť: ${e.message} (post možná vznikl, NEOPAKUJ)` };
@@ -163,6 +170,11 @@ async function cleanupTest() {
   console.log(`Smazáno testovacích postů: ${deleted}`);
   for (const p of problems) console.log('HLÁSIT: ' + p);
   out({ ok: !problems.length, deleted, problems }, problems.length ? 2 : 0);
+}
+
+// Úloha „PF cover kvalita" zmenšuje covery starších článků (w_600/w_1200). Pro render chceme originál.
+function originalCover(u) {
+  return u.replace(/(\/image\/upload\/)(?:(?:f_auto,q_auto,w_\d+|q_auto\/f_auto)\/)+/, '$1');
 }
 
 // ---------- Cloudinary ----------
@@ -264,8 +276,7 @@ async function run() {
     if (!TEST && done.has(String(a.id))) fail('tenhle článek už reel má (Buffer, posledních 7 dní) — spusť candidates a vezmi jiný');
   }
   const problems = [];
-  const work = DRY ? '/tmp/reels-dry' : '/tmp/reels';
-  mkdirSync(work, { recursive: true });
+  const work = mkdtempSync(DRY ? '/tmp/reels-dry-' : '/tmp/reels-');
   const pub = parsePublished(a.published_at);
   const pd = pragueParts(pub).date;
   const titulek = p.titulek.trim();
@@ -276,7 +287,7 @@ async function run() {
   const res = { id: a.id, slug: a.slug, titulek, kategorie, datum, text };
 
   // 1) render vrstev + video
-  const cov = await fetch(a.cover_image_url, { signal: AbortSignal.timeout(90000) });
+  const cov = await fetch(originalCover(a.cover_image_url), { signal: AbortSignal.timeout(90000) });
   if (!cov.ok) fail(`cover HTTP ${cov.status}`);
   const coverPath = `${stem}.cover.bin`;
   writeFileSync(coverPath, Buffer.from(await cov.arrayBuffer()));

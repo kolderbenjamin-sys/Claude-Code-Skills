@@ -8,6 +8,9 @@ description: "VARIANTA B (experiment, jen zpřesněný text bez nového skriptu)
 Neinteraktivní běh. Na nic se neptej. Proveď kroky 1 až 7 přesně v tomto pořadí. Za běh vznikne
 nejvýš **jeden** reel. Hodnoty klíčů nikdy nevypisuj.
 
+Dočasné soubory dávej do vlastní složky: `W=$(mktemp -d)` a místo `/tmp/...` piš `$W/...` (v každém bloku ji nastav znovu).
+Buffer `429` (limit požadavků) → `sleep 120` a stejné volání zopakuj, nejvýš 2x; post při 429 nevznikl.
+
 **Režimy** (proměnná prostředí):
 - `PF_DRY_RUN=1`: kroky 1-4, dál nic (jen video v `/tmp`).
 - `PF_TEST=1`: vše jako normálně, ale public_id začni `test_` a do každého `create_post` přidej
@@ -79,13 +82,14 @@ Otevři `https://profifarmar.cz/clanek/<slug>/` a přečti titulek a perex. Napi
 - **FAKT**: jedna věta, max 200 znaků, fakt z titulku nebo perexu. Nic nedomýšlej. Bez hashtagů a emoji.
 - **POPISEK** = FAKT + prázdný řádek + `Více si přečtěte v našem novém článku na profifarmar.cz`
 - **KATEGORIE**: 1 ROSTLINNÁ VÝROBA, 2 ŽIVOČIŠNÁ VÝROBA, 3 TECHNIKA, 4 LEGISLATIVA, 5 TRHY & CENY, 6 AGROEKOLOGIE.
-- **DATUM**: měsíc a rok publikace velkými česky + region, např. `PROSINEC 2026 · ČR` (`EU`, nebo země velkými).
+- **DATUM**: měsíc a rok publikace velkými česky + region, např. `PROSINEC 2026 · ČR`. Region = kde se
+  zpráva odehrává: jedna cizí země → ta země velkými; téma celé EU → `EU`; jinak `ČR`.
 
 ## Krok 4 - Video
 
 ```bash
 S=.claude/skills/profifarmar-reels
-curl -sS -m 90 "<cover_image_url>" -o /tmp/r.cover
+curl -sS -m 90 "$(echo '<cover_image_url>' | sed -E 's#/image/upload/(f_auto,q_auto,w_[0-9]+/)+#/image/upload/#')" -o /tmp/r.cover
 jq -n --arg t "<TITULEK>" --arg k "<KATEGORIE>" --arg d "<DATUM>" \
   '{titulek:$t,kategorie:$k,datum:$d,coverPath:"/tmp/r.cover",assetsDir:"'$S'/assets",layout:"gradient",columns:"edge",layers:true}' > /tmp/r.json
 node $S/scripts/render-reel.mjs /tmp/r.json /tmp/r.png

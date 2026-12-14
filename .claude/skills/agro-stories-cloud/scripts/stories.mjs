@@ -12,7 +12,7 @@
 // Výstup: lidsky čitelné řádky + na konci řádek `RESULT {json}`.
 // Exit kódy: 0 = vše OK, 1 = fatální chyba (nic se nevydalo), 2 = částečný úspěch / co hlásit.
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -50,6 +50,8 @@ function need(...vars) {
   const missing = vars.filter((v) => !process.env[v]);
   if (missing.length) fail(`chybí proměnné prostředí: ${missing.join(', ')} (doplň v Environment u úlohy)`);
 }
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- čas v Europe/Prague ----------
 function pragueParts(date) {
@@ -128,6 +130,13 @@ async function buffer(name, a) {
         body, signal: AbortSignal.timeout(90000),
       });
       raw = await r.text();
+      // 429 = Buffer požadavek nezpracoval, takže je bezpečné počkat a zkusit znovu (i u create_post).
+      if (r.status === 429 && attempt < 3) {
+        const wait = Math.min(Number(r.headers.get('retry-after')) || 60, 180);
+        console.log(`  ⏳ Buffer 429 (limit požadavků), čekám ${wait} s`);
+        await sleep(wait * 1000);
+        continue;
+      }
       break;
     } catch (e) {
       // Timeout u create_post neznamená neúspěch — neopakuj zápis naslepo.
@@ -212,6 +221,11 @@ async function cleanupTest() {
   console.log(`Smazáno testovacích postů: ${deleted}`);
   for (const p of problems) console.log('HLÁSIT: ' + p);
   out({ ok: !problems.length, deleted, problems }, problems.length ? 2 : 0);
+}
+
+// Úloha „PF cover kvalita" zmenšuje covery starších článků (w_600/w_1200). Pro render chceme originál.
+function originalCover(u) {
+  return u.replace(/(\/image\/upload\/)(?:(?:f_auto,q_auto,w_\d+|q_auto\/f_auto)\/)+/, '$1');
 }
 
 // ---------- Cloudinary ----------
@@ -336,8 +350,8 @@ async function run() {
     return { hm, d };
   }).sort((x, y) => x.d - y.d);
 
-  const workDir = DRY ? '/tmp/stories-dry' : '/tmp/stories';
-  mkdirSync(workDir, { recursive: true });
+  mkdirSync('/tmp', { recursive: true });
+  const workDir = mkdtempSync(DRY ? '/tmp/stories-dry-' : '/tmp/stories-'); // vlastní složka na běh, souběžné běhy si nepřepisují soubory
   const results = [];
   const problems = [];
   const missingChannels = [];
@@ -358,7 +372,7 @@ async function run() {
     const publicId = `${TEST ? 'test_' : ''}story_${pragueParts(pub).date.slice(0, 7)}_${fullId}`;
     const r = { slot: slot.hm, due_prague: `${pragueParts(slot.d).date} ${slot.hm}`, id: a.id, slug: a.slug, titulek: s.titulek.trim(), kategorie, datum, url };
     try {
-      const cov = await fetch(a.cover_image_url, { signal: AbortSignal.timeout(90000) });
+      const cov = await fetch(originalCover(a.cover_image_url), { signal: AbortSignal.timeout(90000) });
       if (!cov.ok) throw new Error(`cover HTTP ${cov.status}`);
       const coverPath = join(workDir, `cover_${short}.bin`);
       writeFileSync(coverPath, Buffer.from(await cov.arrayBuffer()));
@@ -428,7 +442,7 @@ async function repair() {
     const slug = articles.find((x) => String(x.id) === aid)?.slug;
     const link = slug ? `https://profifarmar.cz/clanek/${slug}/` : null;
     console.log(`♻ ${n.channelService} ${n.dueAt}  ${file}  (${n.error?.message?.slice(0, 60)})`);
-    if (DRY || TEST) { fixed.push({ post: n.id, channel: n.channelService, dry_run: true }); continue; }
+    if (DRY || TEST) { fixed.push({ post: n.id, channel: n.channelService, would_fix: true }); continue; }
     const head = await fetch(jpg, { method: 'HEAD' }).catch(() => null);
     if (!head?.ok || !/image\/jpeg/.test(head.headers.get('content-type') ?? '')) {
       problems.push(`story ${file} (${n.channelService}) nejde opravit: obrázek není dostupný jako JPEG`);

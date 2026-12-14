@@ -13,6 +13,7 @@ Pravidla skriptu:
 - Každý příkaz končí řádkem `RESULT {...}`. Řiď se jím, ne dojmem z výpisu.
 - Exit `0` = v pořádku, `2` = hotovo s problémy (řádky `HLÁSIT:`), `1` = selhalo.
 - Nikdy nevolej Buffer ani Cloudinary sám mimo skript. Nikdy nespouštěj `run` dvakrát se stejným plánem.
+- Když Buffer hlásí limit požadavků (429), skript sám počká a zkusí to znovu. Ty nic neopakuj.
 
 Všechny příkazy spouštěj z kořene repa `Claude-Code-Skills`.
 
@@ -52,7 +53,7 @@ Výpis má dvě skupiny:
 2. Když jsou méně než 3, doplň ze `starší` shora dolů. Každý starší článek nejdřív projdi testem níže.
    Neprošel = přeskoč a vezmi další.
 3. Když ani tak nejsou 3, vezmi kolik jich je. Nic nevymýšlej.
-4. Když je na výběr víc rovnocenných, dej přednost různým kategoriím.
+4. Kategorie neřeš. Když jsou všechny vybrané ze stejné kategorie, je to v pořádku.
 
 **Test sezónnosti pro starší článek.** Článek starší než 42 dní (`stáří` ve výpisu) **vyřaď**, když jde o:
 - počasí a jeho následky (sucho, povodně, kroupy, mrazy, vedra),
@@ -73,8 +74,10 @@ Pro každý vybraný článek napiš:
   Když má původní titulek do 70 znaků a čte se dobře, nech ho beze změny.
   Příklad: `Brusel navrhuje zemědělský rozpočet 300 miliard eur pro roky 2028-2034 - propad o 22 procent vůči současné CAP rozpoutal protesty českých farmářů`
   → `Brusel navrhuje rozpočet 300 miliard eur, propad o 22 procent`
-- **region**: `ČR` (výchozí). `EU` u celoevropských témat. Název země velkými písmeny
-  (`FRANCIE`, `DÁNSKO`, `USA`), když je článek hlavně o jedné cizí zemi. Nejsi-li si jistý, `ČR`.
+- **region** (kde se zpráva odehrává, ne odkud je čtenář):
+  - firma, stroj, farma nebo událost v jedné cizí zemi → ta země velkými: `SLOVENSKO`, `BRAZÍLIE`, `USA`
+  - rozhodnutí nebo téma celé EU (Evropská komise, CAP) → `EU`
+  - všechno ostatní, včetně globálních značek prodávaných u nás (John Deere, Fendt) → `ČR`
 
 Ulož plán. Pořadí = pořadí slotů (první položka jde na nejbližší slot), takže nejnovější článek dej první:
 

@@ -9,8 +9,13 @@ Neinteraktivní běh. Na nic se neptej. Proveď kroky 1 až 8 přesně v tomto p
 Každý blok bash spusť celý. Když blok skončí chybou, přečti hlášku a postupuj podle sloupce
 „Když selže" u kroku. Hodnoty klíčů nikdy nevypisuj.
 
+Na začátku si založ vlastní pracovní složku a všechny dočasné soubory dávej do ní (jiné běhy používají /tmp taky):
+`W=$(mktemp -d)` a místo `/tmp/...` piš `$W/...`. Hodnotu `W` si zapamatuj, v každém bloku ji nastav znovu.
+
+Buffer může vrátit `429` (limit požadavků). Pak počkej 120 s (`sleep 120`) a stejné volání zopakuj, nejvýš 2x. U `create_post` je to bezpečné, 429 znamená, že post nevznikl.
+
 **Režimy** (proměnná prostředí):
-- `PF_DRY_RUN=1`: proveď kroky 1-3, vyrenderuj PNG (krok 4), dál nic. Nic nenahrávej ani neplánuj.
+- `PF_DRY_RUN=1`: proveď kroky 1-4 a z kroku 5 jen render PNG. Nic nenahrávej, neplánuj ani nemaž (krok 3 jen vypiš).
 - `PF_TEST=1`: vše jako normálně, ale v kroku 6 přidej do každého `create_post` `"saveToDraft":true`
   a `"tagIds":[<id tagu TEST-HAIKU>]`, public_id začni `test_` a v kroku 7 nic nezapisuj.
   Na konci smaž všechny posty s tagem `TEST-HAIKU` (`list_posts` s `tagIds`, pak `delete_post`).
@@ -91,6 +96,8 @@ jq -r --slurpfile log posted-stories-log.json --arg d "$DNES" --arg v "$VCERA" '
    „aktuálně / tento týden / právě teď". Technika, historie, portréty a vysvětlující články projdou vždy.
 3. Když ani tak nejsou 3, vezmi kolik jich je.
 
+Kategorie neřeš, klidně všechny tři ze stejné.
+
 Pro každý vybraný článek si zapiš: `id`, `slug`, `title`, `category_id`, `cover_image_url`, `published_at`.
 
 ## Krok 5 - Vizuál (pro každý článek)
@@ -99,12 +106,14 @@ Hodnoty:
 - **TITULEK**: max 70 znaků, zachovej čísla, žádné `…`, nevysekávej uprostřed slova. Krátký titulek nech.
 - **KATEGORIE** podle `category_id`: 1 ROSTLINNÁ VÝROBA, 2 ŽIVOČIŠNÁ VÝROBA, 3 TECHNIKA, 4 LEGISLATIVA, 5 TRHY & CENY, 6 AGROEKOLOGIE.
 - **DATUM**: měsíc a rok z `published_at` velkými česky + region, např. `PROSINEC 2026 · ČR`.
-  Region `ČR`, `EU` u celoevropských témat, nebo země velkými (`FRANCIE`).
+  Region = kde se zpráva odehrává: jedna cizí země → ta země velkými (`SLOVENSKO`, `BRAZÍLIE`);
+  téma celé EU → `EU`; vše ostatní včetně globálních značek prodávaných u nás → `ČR`.
 - **KRATKE_ID**: prvních 12 znaků `id` bez pomlček.
 
 ```bash
 S=.claude/skills/agro-stories-cloud
-curl -sS -m 90 "<cover_image_url>" -o /tmp/cover_<KRATKE_ID>.bin
+# Originál coveru: z URL odstraň zmenšení, které dělá úloha cover kvalita (např. /f_auto,q_auto,w_600/)
+curl -sS -m 90 "$(echo '<cover_image_url>' | sed -E 's#/image/upload/(f_auto,q_auto,w_[0-9]+/)+#/image/upload/#')" -o /tmp/cover_<KRATKE_ID>.bin
 jq -n --arg t "<TITULEK>" --arg k "<KATEGORIE>" --arg d "<DATUM>" \
   '{titulek:$t,kategorie:$k,datum:$d,coverPath:"/tmp/cover_<KRATKE_ID>.bin",assetsDir:"'$S'/assets"}' > /tmp/s_<KRATKE_ID>.json
 node $S/scripts/render-story.mjs /tmp/s_<KRATKE_ID>.json /tmp/s_<KRATKE_ID>.png
