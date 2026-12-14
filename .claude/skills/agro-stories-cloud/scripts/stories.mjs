@@ -1,0 +1,395 @@
+#!/usr/bin/env node
+// Profi Farmář — denní story (IG + FB přes Buffer). Celá mechanika běhu v jednom skriptu,
+// aby ji model (i Haiku) jen spouštěl a četl výsledek. Model dělá jen to, co skript neumí:
+// vybírá starší články podle sezóny, zkracuje titulky a určuje region.
+//
+// Použití (z kořene repa):
+//   node .claude/skills/agro-stories-cloud/scripts/stories.mjs check
+//   node .claude/skills/agro-stories-cloud/scripts/stories.mjs repair  [--dry-run]
+//   node .claude/skills/agro-stories-cloud/scripts/stories.mjs candidates
+//   node .claude/skills/agro-stories-cloud/scripts/stories.mjs run <plan.json> [--dry-run]
+//
+// Výstup: lidsky čitelné řádky + na konci řádek `RESULT {json}`.
+// Exit kódy: 0 = vše OK, 1 = fatální chyba (nic se nevydalo), 2 = částečný úspěch / co hlásit.
+
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { join, dirname, basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+
+const SKILL_DIR = dirname(dirname(fileURLToPath(import.meta.url)));
+const LOG_PATH = 'posted-stories-log.json';
+const API = 'https://profifarmar.cz/api/webhook.php';
+const BUFFER = 'https://mcp.buffer.com/mcp';
+const TZ = 'Europe/Prague';
+// Sloty: IG v celou, FB o 90 s později (ať Meta nečte IG+FB naráz jako spam burst).
+const SLOTS = ['06:30', '12:00', '20:00'];
+const FB_OFFSET_S = 90;
+const TITLE_MAX = 70;
+const EAGER = 'w_1080,c_scale,q_auto:good,f_jpg,fl_progressive:none'; // IG bere jen baseline JPEG
+const KATEGORIE = { 1: 'ROSTLINNÁ VÝROBA', 2: 'ŽIVOČIŠNÁ VÝROBA', 3: 'TECHNIKA', 4: 'LEGISLATIVA', 5: 'TRHY & CENY', 6: 'AGROEKOLOGIE' };
+const MESICE = ['LEDEN', 'ÚNOR', 'BŘEZEN', 'DUBEN', 'KVĚTEN', 'ČERVEN', 'ČERVENEC', 'SRPEN', 'ZÁŘÍ', 'ŘÍJEN', 'LISTOPAD', 'PROSINEC'];
+
+const args = process.argv.slice(2);
+const cmd = args[0];
+// PF_DRY_RUN=1 v prostředí vynutí dry-run u všech příkazů (testovací úlohy nesmí nic vydat).
+const DRY = args.includes('--dry-run') || process.env.PF_DRY_RUN === '1';
+if (DRY) console.log('DRY-RUN: nic se nenahraje, nenaplánuje ani nezapíše do logu');
+
+function out(result, code) {
+  console.log('RESULT ' + JSON.stringify(result));
+  process.exit(code);
+}
+function fail(msg, extra = {}) {
+  console.log('CHYBA: ' + msg);
+  out({ ok: false, error: msg, ...extra }, 1);
+}
+function need(...vars) {
+  const missing = vars.filter((v) => !process.env[v]);
+  if (missing.length) fail(`chybí proměnné prostředí: ${missing.join(', ')} (doplň v Environment u úlohy)`);
+}
+
+// ---------- čas v Europe/Prague ----------
+function pragueParts(date) {
+  const f = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  const p = Object.fromEntries(f.formatToParts(date).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour === '24' ? '00' : p.hour}:${p.minute}` };
+}
+// Epoch pro "YYYY-MM-DD HH:MM" v Praze (DST-safe: zkusí oba posuny a vezme ten, který sedí).
+function pragueToDate(ymd, hm) {
+  for (const off of [1, 2]) {
+    const d = new Date(`${ymd}T${hm}:00+0${off}:00`);
+    const p = pragueParts(d);
+    if (p.date === ymd && p.time === hm) return d;
+  }
+  throw new Error(`neplatný pražský čas ${ymd} ${hm}`);
+}
+function addDays(ymd, n) {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+// published_at má tvar "2026-08-12 18:19:20+02" (někdy bez zóny = UTC).
+function parsePublished(s) {
+  const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.\d+)?(?:([+-]\d{2})(?::?(\d{2}))?|Z)?$/.exec(s || '');
+  if (!m) return null;
+  const off = m[3] ? `${m[3]}:${m[4] || '00'}` : 'Z';
+  const d = new Date(`${m[1]}T${m[2]}${off}`);
+  return isNaN(d) ? null : d;
+}
+
+// ---------- log ----------
+function readLog() {
+  if (!existsSync(LOG_PATH)) fail(`${LOG_PATH} nenalezen — spouštěj skript z kořene repa Claude-Code-Skills`);
+  return JSON.parse(readFileSync(LOG_PATH, 'utf8'));
+}
+
+// ---------- Profifarmar API ----------
+async function fetchArticles() {
+  need('AI_API_KEY');
+  // Bez ?limit vrací API jen 100 záznamů a ne nutně ty nejnovější.
+  const r = await fetch(`${API}?limit=10000`, { headers: { Authorization: `Bearer ${process.env.AI_API_KEY}` }, signal: AbortSignal.timeout(60000) });
+  if (r.status === 401) fail('Profifarmar API vrátilo 401 — AI_API_KEY je neplatný');
+  if (!r.ok) fail(`Profifarmar API vrátilo HTTP ${r.status}`);
+  const j = await r.json();
+  return j.data ?? j;
+}
+
+// ---------- Buffer (MCP přes JSON-RPC) ----------
+async function buffer(name, a) {
+  const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: a } });
+  let raw = '';
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const r = await fetch(BUFFER, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${process.env.BUFFER_API_KEY}`, 'Content-Type': 'application/json', Accept: 'text/event-stream, application/json' },
+        body, signal: AbortSignal.timeout(90000),
+      });
+      raw = await r.text();
+      break;
+    } catch (e) {
+      // Timeout u create_post neznamená neúspěch — neopakuj zápis naslepo.
+      if (name === 'create_post' || name === 'delete_post') return { error: `timeout/síť: ${e.message} (ověř přes list_posts, NEOPAKUJ)` };
+      if (attempt === 3) return { error: `síť: ${e.message}` };
+      await new Promise((s) => setTimeout(s, 3000 * attempt));
+    }
+  }
+  const line = raw.split('\n').filter((l) => l.startsWith('data: ')).pop();
+  let j;
+  try { j = JSON.parse(line ? line.slice(6) : raw); } catch { return { error: `nečitelná odpověď: ${raw.slice(0, 200)}` }; }
+  if (j.error) return { error: JSON.stringify(j.error).slice(0, 300) };
+  const text = j.result?.content?.[0]?.text ?? '';
+  if (j.result?.isError || /^MCP error/i.test(text)) return { error: text.slice(0, 300) };
+  try { return { data: JSON.parse(text) }; } catch { return { error: text.slice(0, 300) }; }
+}
+async function bufferSetup() {
+  need('BUFFER_API_KEY');
+  const acc = await buffer('get_account', {});
+  if (acc.error) fail(`Buffer get_account: ${acc.error}`);
+  const org = acc.data.organizations?.[0];
+  const orgId = org?.organizationId ?? org?.id; // pole se jmenuje organizationId
+  if (!orgId) fail('Buffer: nenašel jsem organizationId');
+  const ch = await buffer('list_channels', { organizationId: orgId });
+  if (ch.error) fail(`Buffer list_channels: ${ch.error}`);
+  const list = Array.isArray(ch.data) ? ch.data : ch.data.channels ?? [];
+  const pick = (s) => list.find((c) => c.service === s && !c.isDisconnected)?.id ?? null;
+  return { orgId, ig: pick('instagram'), fb: pick('facebook') };
+}
+const LIMIT_RE = /limit|quota|maximum|too many|upgrade|plan/i;
+
+async function createStory(ch, service, image, alt, dueIso, link) {
+  const metadata = service === 'instagram'
+    ? { instagram: { type: 'story', shouldShareToFeed: false, link } }
+    : { facebook: { type: 'story' } };
+  const base = { channelId: ch, assets: [{ image: { url: image, metadata: { altText: alt } } }], schedulingType: 'automatic', metadata };
+  if (dueIso) {
+    const r = await buffer('create_post', { ...base, mode: 'customScheduled', dueAt: dueIso });
+    if (!r.error) return { id: r.data.id ?? r.data.post?.id ?? null, mode: 'scheduled' };
+    if (!LIMIT_RE.test(r.error)) return { error: r.error };
+    console.log(`  ⚠ ${service}: plná fronta Bufferu, posílám ihned (shareNow)`);
+  }
+  const r = await buffer('create_post', { ...base, mode: 'shareNow' });
+  if (r.error) return { error: r.error };
+  return { id: r.data.id ?? r.data.post?.id ?? null, mode: dueIso ? 'shareNow (fallback)' : 'shareNow' };
+}
+
+// ---------- Cloudinary ----------
+async function cloudinaryUpload(pngPath, publicId) {
+  need('CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET');
+  const { CLOUDINARY_CLOUD_NAME: cloud, CLOUDINARY_API_KEY: key, CLOUDINARY_API_SECRET: secret } = process.env;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const ts = Math.floor(Date.now() / 1000);
+    // parametry v podpisu abecedně; file a api_key se nepodepisují
+    const sig = createHash('sha1').update(`eager=${EAGER}&folder=SOCIALS&overwrite=true&public_id=${publicId}&timestamp=${ts}${secret}`).digest('hex');
+    const fd = new FormData();
+    fd.append('file', new Blob([readFileSync(pngPath)], { type: 'image/png' }), basename(pngPath));
+    for (const [k, v] of Object.entries({ api_key: key, timestamp: String(ts), signature: sig, folder: 'SOCIALS', public_id: publicId, overwrite: 'true', eager: EAGER })) fd.append(k, v);
+    try {
+      const r = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/image/upload`, { method: 'POST', body: fd, signal: AbortSignal.timeout(120000) });
+      const j = await r.json();
+      const url = j.eager?.[0]?.secure_url;
+      if (r.ok && url && url.endsWith('.jpg')) return url;
+      if (attempt === 2) throw new Error(j.error?.message ?? `HTTP ${r.status}, eager URL chybí`);
+    } catch (e) {
+      if (attempt === 2) throw e;
+    }
+    await new Promise((s) => setTimeout(s, 5000));
+  }
+}
+
+// ---------- příkazy ----------
+async function check() {
+  const vars = ['AI_API_KEY', 'BUFFER_API_KEY', 'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'];
+  const missing = vars.filter((v) => !process.env[v]);
+  for (const v of vars) console.log(`${v} ${process.env[v] ? 'OK' : 'CHYBI'}`);
+  const log = readLog();
+  console.log(`log: ${log.length} záznamů`);
+  if (missing.length) out({ ok: false, missing }, 1);
+  out({ ok: true, log: log.length }, 0);
+}
+
+async function candidates() {
+  const log = readLog();
+  const done = new Set(log.map((x) => String(x.id)));
+  const articles = await fetchArticles();
+  const now = new Date();
+  const today = pragueParts(now).date;
+  const yesterday = addDays(today, -1);
+  const rows = articles
+    .filter((a) => a.status === 'published' && a.cover_image_url && !done.has(String(a.id)))
+    .map((a) => ({ a, d: parsePublished(a.published_at) }))
+    .filter((x) => x.d)
+    .sort((x, y) => y.d - x.d)
+    .map(({ a, d }) => {
+      const pd = pragueParts(d).date;
+      return {
+        id: a.id, title: a.title, title_len: [...a.title].length,
+        kategorie: KATEGORIE[a.category_id] ?? 'ZEMĚDĚLSTVÍ',
+        published: `${pd} ${pragueParts(d).time}`,
+        age_days: Math.floor((now - d) / 86400000),
+        fresh: pd === today || pd === yesterday,
+      };
+    });
+  const fresh = rows.filter((r) => r.fresh);
+  const older = rows.filter((r) => !r.fresh).slice(0, 15);
+  console.log(`Dnes ${today}. Čerstvé (včera + dnes, ještě bez story): ${fresh.length}`);
+  for (const r of fresh) console.log(`  ČERSTVÝ ${r.published}  ${r.kategorie}  [${r.title_len} zn.]  ${r.title}  (id ${r.id})`);
+  if (fresh.length < 3) {
+    console.log(`Chybí ${3 - fresh.length}. Starší kandidáti (vyber jen sezónně vhodné):`);
+    for (const r of older) console.log(`  starší  ${r.published}  stáří ${r.age_days} d  ${r.kategorie}  ${r.title}  (id ${r.id})`);
+  }
+  out({ ok: true, today, fresh, older: fresh.length < 3 ? older : [] }, 0);
+}
+
+function validatePlan(plan, articles, log) {
+  const errs = [];
+  const done = new Set(log.map((x) => String(x.id)));
+  const byId = new Map(articles.map((a) => [String(a.id), a]));
+  if (!Array.isArray(plan.stories) || plan.stories.length === 0) errs.push('plan.stories musí být neprázdné pole');
+  if ((plan.stories ?? []).length > 3) errs.push('maximálně 3 story');
+  const seen = new Set();
+  for (const [i, s] of (plan.stories ?? []).entries()) {
+    const n = `story ${i + 1}`;
+    const a = byId.get(String(s.id));
+    if (!a) { errs.push(`${n}: článek id ${s.id} neexistuje`); continue; }
+    if (a.status !== 'published' || !a.cover_image_url) errs.push(`${n}: článek není published nebo nemá cover`);
+    if (done.has(String(s.id))) errs.push(`${n}: článek už story měl (je v logu)`);
+    if (seen.has(String(s.id))) errs.push(`${n}: stejný článek dvakrát`);
+    seen.add(String(s.id));
+    const t = (s.titulek ?? '').trim();
+    if (!t) errs.push(`${n}: chybí titulek`);
+    if ([...t].length > TITLE_MAX) errs.push(`${n}: titulek má ${[...t].length} znaků, max ${TITLE_MAX} — přeformuluj`);
+    if (/…|\.\.\.$/.test(t)) errs.push(`${n}: titulek nesmí končit výpustkou — přeformuluj`);
+    if (!s.region || !/^[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ ]{2,20}$/.test(s.region)) errs.push(`${n}: region musí být velkými písmeny, např. ČR, EU, FRANCIE`);
+  }
+  return errs;
+}
+
+function pngSize(path) {
+  const b = readFileSync(path);
+  return [b.readUInt32BE(16), b.readUInt32BE(20)];
+}
+
+async function run() {
+  const planPath = args[1];
+  if (!planPath || planPath.startsWith('--')) fail('použití: stories.mjs run <plan.json> [--dry-run]');
+  const plan = JSON.parse(readFileSync(planPath, 'utf8'));
+  const log = readLog();
+  const articles = await fetchArticles();
+  const errs = validatePlan(plan, articles, log);
+  if (errs.length) {
+    for (const e of errs) console.log('PLÁN: ' + e);
+    out({ ok: false, error: 'neplatný plán — oprav plan.json a spusť znovu', plan_errors: errs }, 1);
+  }
+  const byId = new Map(articles.map((a) => [String(a.id), a]));
+  let ch = null;
+  if (!DRY) {
+    need('CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET');
+    ch = await bufferSetup();
+    if (!ch.ig && !ch.fb) fail('v Bufferu chybí Instagram i Facebook kanál');
+  }
+  const now = new Date();
+  const today = pragueParts(now).date;
+  // Sloty dnes; uplynulé se posunou na zítřek. Seřazeno chronologicky, novější článek do dřívějšího slotu.
+  const slots = SLOTS.map((hm) => {
+    let d = pragueToDate(today, hm);
+    if (d <= now) d = pragueToDate(addDays(today, 1), hm);
+    return { hm, d };
+  }).sort((x, y) => x.d - y.d);
+
+  const workDir = DRY ? '/tmp/stories-dry' : '/tmp/stories';
+  mkdirSync(workDir, { recursive: true });
+  const results = [];
+  const problems = [];
+  const missingChannels = [];
+  if (ch && !ch.ig) missingChannels.push('instagram');
+  if (ch && !ch.fb) missingChannels.push('facebook');
+  for (const m of missingChannels) problems.push(`kanál ${m} v Bufferu chybí nebo je odpojený`);
+
+  for (const [i, s] of plan.stories.entries()) {
+    const a = byId.get(String(s.id));
+    const slot = slots[i];
+    const pub = parsePublished(a.published_at);
+    const pm = Number(pragueParts(pub).date.slice(5, 7));
+    const datum = `${MESICE[pm - 1]} ${pragueParts(pub).date.slice(0, 4)} · ${s.region}`;
+    const kategorie = KATEGORIE[a.category_id] ?? 'ZEMĚDĚLSTVÍ';
+    const url = `https://profifarmar.cz/clanek/${a.slug}/`; // s lomítkem, jinak 301
+    const short = String(a.id).replace(/[^A-Za-z0-9]/g, '').slice(0, 12);
+    const publicId = `story_${pragueParts(pub).date.slice(0, 7)}_${short}`;
+    const r = { slot: slot.hm, due_prague: `${pragueParts(slot.d).date} ${slot.hm}`, id: a.id, slug: a.slug, titulek: s.titulek.trim(), kategorie, datum, url };
+    try {
+      const cov = await fetch(a.cover_image_url, { signal: AbortSignal.timeout(90000) });
+      if (!cov.ok) throw new Error(`cover HTTP ${cov.status}`);
+      const coverPath = join(workDir, `cover_${short}.bin`);
+      writeFileSync(coverPath, Buffer.from(await cov.arrayBuffer()));
+      const cfgPath = join(workDir, `story_${short}.json`);
+      const png = join(workDir, `story_${short}.png`);
+      writeFileSync(cfgPath, JSON.stringify({ titulek: r.titulek, kategorie, datum, coverPath, assetsDir: join(SKILL_DIR, 'assets') }));
+      execFileSync('node', [join(SKILL_DIR, 'scripts', 'render-story.mjs'), cfgPath, png], { stdio: 'inherit' });
+      const [w, h] = pngSize(png);
+      if (w !== 1080 || h !== 1920) throw new Error(`render má ${w}×${h}, čekal jsem 1080×1920`);
+      r.png = png;
+      if (DRY) { r.status = 'dry-run'; results.push(r); continue; }
+
+      r.image = await cloudinaryUpload(png, publicId);
+      for (const [service, chId, offset] of [['instagram', ch.ig, 0], ['facebook', ch.fb, FB_OFFSET_S]]) {
+        if (!chId) continue;
+        const due = new Date(slot.d.getTime() + offset * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+        const p = await createStory(chId, service, r.image, r.titulek, due, url);
+        r[service] = p.error ? { error: p.error } : p;
+        if (p.error) problems.push(`${service} story „${r.titulek}“ se nenaplánovala: ${p.error}`);
+        else if (p.mode.startsWith('shareNow')) problems.push(`${service} story „${r.titulek}“ šla ven ihned (plná fronta), ne v ${slot.hm}`);
+      }
+      const anyOk = ['instagram', 'facebook'].some((sv) => r[sv] && !r[sv].error);
+      r.status = anyOk ? 'ok' : 'failed';
+      if (anyOk) {
+        const fallback = ['instagram', 'facebook'].some((sv) => r[sv]?.mode === 'shareNow (fallback)');
+        log.push({ id: a.id, slug: a.slug, posted_at: today, slot: fallback ? 'shareNow (fallback)' : slot.hm, image: r.image, url });
+      }
+    } catch (e) {
+      r.status = 'failed';
+      r.error = e.message;
+      problems.push(`story „${s.titulek}“ selhala: ${e.message}`);
+    }
+    results.push(r);
+  }
+
+  if (!DRY) writeFileSync(LOG_PATH, JSON.stringify(log, null, 2) + '\n');
+  const ok = results.filter((r) => r.status === 'ok' || r.status === 'dry-run').length;
+  if (ok < 3) problems.push(`naplněno ${ok} ze 3 slotů`);
+  console.log('');
+  for (const r of results) {
+    console.log(`${r.status === 'failed' ? '✗' : '✓'} ${r.due_prague}  „${r.titulek}“ (${r.kategorie})`);
+    if (r.image) console.log(`    obrázek: ${r.image}`);
+    if (r.png && DRY) console.log(`    náhled: ${r.png}`);
+    for (const sv of ['instagram', 'facebook']) if (r[sv]) console.log(`    ${sv}: ${r[sv].error ? 'CHYBA ' + r[sv].error : r[sv].mode + ' id ' + r[sv].id}`);
+    if (r.error) console.log(`    CHYBA: ${r.error}`);
+  }
+  for (const p of problems) console.log('HLÁSIT: ' + p);
+  out({ ok: problems.length === 0, dry_run: DRY, stories: results, problems, log_changed: !DRY && ok > 0 }, ok === 0 ? 1 : problems.length ? 2 : 0);
+}
+
+// Story, které Buffer přijal, ale Meta je v čase slotu odmítla (status error, posledních 36 h).
+// list_posts nevrací metadata, story poznáme podle názvu souboru story_*.
+async function repair() {
+  const ch = await bufferSetup();
+  const log = readLog();
+  const r = await buffer('list_posts', { organizationId: ch.orgId, status: ['error'], limit: 50 });
+  if (r.error) fail(`Buffer list_posts: ${r.error}`);
+  const since = Date.now() - 36 * 3600 * 1000;
+  const errs = (r.data.edges ?? []).map((e) => e.node)
+    .filter((n) => new Date(n.dueAt).getTime() >= since)
+    .filter((n) => /\/story_[^/]+$/.test(n.assets?.[0]?.source ?? ''))
+    .filter((n) => ['instagram', 'facebook'].includes(n.channelService));
+  const fixed = [];
+  const problems = [];
+  if (!errs.length) console.log('Žádná story s chybou za posledních 36 h.');
+  for (const n of errs) {
+    const src = n.assets[0].source;
+    const jpg = src.includes('fl_progressive:none') ? src : src.replace('/image/upload/', '/image/upload/f_jpg,q_auto:good,fl_progressive:none/');
+    const alt = n.assets[0].image?.altText ?? '';
+    const file = src.split('/').pop();
+    const link = log.find((x) => x.image && x.image.split('/').pop() === file)?.url;
+    console.log(`♻ ${n.channelService} ${n.dueAt}  ${file}  (${n.error?.message?.slice(0, 60)})`);
+    if (DRY) { fixed.push({ post: n.id, channel: n.channelService, dry_run: true }); continue; }
+    const head = await fetch(jpg, { method: 'HEAD' }).catch(() => null);
+    if (!head?.ok || !/image\/jpeg/.test(head.headers.get('content-type') ?? '')) {
+      problems.push(`story ${file} (${n.channelService}) nejde opravit: obrázek není dostupný jako JPEG`);
+      continue;
+    }
+    const del = await buffer('delete_post', { postId: n.id });
+    if (del.error) { problems.push(`smazání vadného postu ${n.id} selhalo: ${del.error}`); continue; }
+    const chId = n.channelService === 'instagram' ? ch.ig : ch.fb;
+    const p = await createStory(chId, n.channelService, jpg, alt, null, link ?? 'https://profifarmar.cz/');
+    if (p.error) problems.push(`znovuodeslání ${file} (${n.channelService}) selhalo: ${p.error}`);
+    else fixed.push({ post: p.id, channel: n.channelService, file, original_due: n.dueAt });
+  }
+  for (const p of problems) console.log('HLÁSIT: ' + p);
+  out({ ok: problems.length === 0, dry_run: DRY, fixed, problems }, problems.length ? 2 : 0);
+}
+
+const cmds = { check, candidates, run, repair };
+if (!cmds[cmd]) fail('neznámý příkaz — použij check | repair | candidates | run <plan.json>');
+cmds[cmd]().catch((e) => fail(e.stack?.split('\n').slice(0, 3).join(' | ') ?? String(e)));
