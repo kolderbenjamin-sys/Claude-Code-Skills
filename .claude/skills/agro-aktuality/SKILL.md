@@ -28,7 +28,8 @@ python3 $T check
 python3 $T list
 ```
 
-- `check` skončí kódem 2 = špatný nebo chybějící klíč. Běh ukonči a napiš to na první řádek shrnutí.
+- `check` pošle na webhook prázdný požadavek (server ho odmítne, nic nevznikne) a ověří klíč.
+  Skončí-li kódem 2 = špatný nebo chybějící klíč. Běh ukonči a napiš to na první řádek shrnutí.
 - Z `list` si zapamatuj témata, která už běží. Nová položka je nesmí opakovat.
 
 ## Krok 2 - Kandidáti z vlastních článků
@@ -41,13 +42,16 @@ Vypíše publikované články za 7 dní: datum, kategorie, titulek, **perex** a
 z titulku a perexu. Když perex chybí a článek chceš použít, otevři jeho URL (`curl -sSL`)
 a přečti první dva odstavce.
 
-Vyber **nejvýš 5** zpráv takto:
+Vyber **5** zpráv (méně jen když vhodných není dost). Týdenní běh vymění celý pásek: skript
+nové položky vloží a nejstarší vytlačí, i když ještě neprošly. To je v pořádku.
+
+Postup výběru:
 
 1. **Vyhoď**, co do neděle zestárne (uzávěrky, které mezitím proběhnou, akce, které skončí),
    historické a vysvětlovací články, vlastní PR a pozvánky.
 2. **Seřaď** podle naléhavosti pro hospodáře: počasí a sucho → termíny a dotace → ceny a trhy →
    sklizeň a agronomie → technika a ostatní.
-3. **Rozlož témata.** Nejvýš 2 položky ze stejné kategorie.
+3. **Rozlož témata.** Nejvýš 2 položky ze stejné kategorie (kategorie vidíš ve výpisu `articles`).
 4. Ze dvou článků na stejné téma vezmi ten trvanlivější (dopad na sklizeň, ne víkendové srážky).
 
 ## Krok 3 - Rešerše (jen když máš méně než 3 položky)
@@ -68,7 +72,9 @@ Zemědělský svaz, agriculture.ec.europa.eu.
 - `text` = jedna věta, nejtvrdší fakt (číslo, instituce) hned na začátku, končí tečkou.
   Žádná otázka, emoji, odkaz, HTML, uvozovky kolem celku. Neopisuj perex ani titulek.
 
-Ulož jako `navrh.json` (pořadí = priorita, nejdůležitější první):
+- `label` nejvýš 3 slova. Čtyři slova skript hlásí jako varování.
+
+Ulož jako `navrh.json` do kořene repa (pořadí = priorita, nejdůležitější první):
 
 ```json
 [
@@ -194,7 +200,7 @@ Oprava překlepu = `update`, ne `delete` + `add`. Kontrakt API: [`reference/aktu
 | `AI_API_KEY není nastavena` / HTTP 401 | Běh ukonči, napiš na první řádek |
 | Mazání vrací 405 | Skript doplní jen volné sloty a vypíše, co smazat ručně v adminu |
 | `404 Aktualita nenalezena` | Spusť znovu `list` a pracuj s aktuálními id |
-| Pásek plný, nic neprošlo | Nic neposílej, napiš jednou větou |
+| Všechny návrhy duplicitní | Skript nic nepošle, napiš to jednou větou |
 | Slabý týden (1–2 zprávy) | Pošli, co máš. Starší položka je lepší než vymyšlená |
 
 ## Testovací režim
