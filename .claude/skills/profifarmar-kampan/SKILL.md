@@ -17,7 +17,7 @@ K=.claude/skills/profifarmar-kampan/scripts/kampan.js
 
 Výstup končí `RESULT {json}`. Exit 0 OK, 1 chyba, 2 část selhala (řádky `HLÁSIT:`).
 
-Pravidla, která platí vždy (Ben, září 2026): vše jde **shareNow**, nikdy do fronty Bufferu. Story bez textu.
+Pravidla, která platí vždy (Ben, září 2026): vše jde **shareNow**, nikdy do fronty Bufferu. Story bez popisku (text je jen v obrázku).
 Reel nejde do mřížky. IG popisek **bez URL** („profifarmar.cz (odkaz v biu)“), FB popisek **s čistým URL**.
 Hotové kusy se jen vydají, nic se nepřerenderovává. Žádné dlouhé pomlčky.
 
@@ -45,7 +45,8 @@ Skript sám pozná slot (běh před 14:00 = slot 12:00, jinak 17:00).
 
 ### top5 (neděle, nejčtenější týdne)
 
-1. V `top5.json` přepiš u všech 5 položek `short`: max 60 znaků, celá myšlenka, žádné „…“ ani „—“.
+1. V `top5.json` přepiš u všech 5 položek `short`: max 60 znaků, celá myšlenka, žádné „…“ ani „—“
+   a **bez čárky** (v popisku se titulky oddělují čárkou).
    `full` neměň.
 2. Napiš `ig.txt`:
 
@@ -66,7 +67,8 @@ Nejčtenější týdne: každou neděli žebříček z profifarmar.cz. Kdo něco
 
 1. Přečti `perex.txt` a `tyden.txt` (čísla z PDF piš přesně).
 2. Otevři přes Read `graf.png` (podíl území se suchem, svislá osa = % území) a `mapa.png`
-   (nejhůř postižené oblasti). Hodnoty odečtené z grafu piš s „≈“.
+   (nejhůř postižené oblasti). Hodnoty odečtené z grafu piš s „≈“. Když podíl území z grafu
+   spolehlivě neodečteš, vezmi číslo z PDF, a když ani tam není, řádek nahraď (viz níže).
 3. Napiš `puda.json`. **Přesně 4 řádky**, stále stejné, mění se jen hodnoty:
 
 ```json
@@ -110,7 +112,7 @@ node $K run <ID>
 
 Skript nahraje soubory do Cloudinary `KAMPAN/`, zapíše je do manifestu, vydá IG/FB/YT
 a čeká na stav `sent` (až 8 min). Pak commitne `posted-kampan-log.json` a manifest do main.
-Při `PF_DRY_RUN=1` zůstane nanečisto i tohle.
+Při `PF_DRY_RUN=1` zůstane nanečisto i tohle (skončí po renderu, nic nenahraje ani necommitne).
 
 Když skončí kódem 2, pusť `run <ID>` znovu: hotové sloty se přeskočí.
 
@@ -120,7 +122,7 @@ Shrnutí: ID a název kusu, slot, které formáty vyšly (IG/FB/YT), stav logu (
 a všechny řádky `HLÁSIT:` na první řádek.
 
 Notifikaci (PushNotification, `status: "proactive"`) pošli jen když:
-- `check`, `today` nebo `run` skončí kódem 1 nebo 2, nebo `state` je null,
+- `check`, `today` nebo `run` skončí kódem 1 nebo 2, nebo je v ostrém běhu `state` null (log neuložen),
 - nebo má kus v RESULT pole `notify`: pak i při úspěchu, první věta = text z `notify`.
 
 První věta = co se stalo a co má Ben udělat. Tichý běh = úspěch.

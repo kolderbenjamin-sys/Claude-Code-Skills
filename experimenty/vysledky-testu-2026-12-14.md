@@ -40,3 +40,10 @@ Další skilly (posts, kampaň, aktuality) navrhuji dělat jen jako A.
 - Oba vybrali stejný článek (EK zákaz klecí, region EU), popisky v limitech, hashtagy správně.
 - Oba narazili na limit požadavků Bufferu (souběžné běhy), skript ho hlásil jako chybu uvnitř odpovědi. Opraveno: všechny tři skripty (posts, stories, reels) teď na limit čekají 75 s a zkusí to až 3×.
 - Živý test --test: IG + FB koncepty v Bufferu prošly, cleanup-test smazal 2.
+
+## profifarmar-kampan, varianta A (Haiku, PF_DRY_RUN=1)
+
+- Neděle (nejčtenější, K2-top5-2026-51): prošlo napoprvé, 6 slidů + story vyrenderováno, ~12–17 volání.
+- Středa (půdní monitor, K2-puda-2026-51): prošlo napoprvé včetně reelu, Haiku četl graf a mapu sucha, čísla z PDF uvedl se zdrojem, ~17 volání.
+- Doladěno: titulky top5 bez čárky, upřesnění story bez popisku, co dělat, když graf nejde odečíst, notifikace jen při neuloženém logu v ostrém běhu.
+- Pozn.: test běžel v pondělí, takže Intersucho mělo ještě vydání 49/2026; ve středu bude nejnovější.
