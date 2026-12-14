@@ -102,48 +102,55 @@ výsledek pak vypadá jako reklamní render. Ulož jako `[IMAGE_PROMPT]`.
 
 ### Který prohlížeč
 
-Gemini je přihlášené ve **vestavěném prohlížeči Claude** (panel prohlížeče v desktopové
-aplikaci Claude na Benově PC). Nástroje:
+Gemini (účet Profi Farmář) je přihlášené v obou prohlížečích na Benově PC. Liší se ve stahování:
 
-- `mcp__Claude_Browser__*` — když session běží přímo v desktopové aplikaci,
-- `mcp__remote-devices__Claude_Browser__*` — když cloudová session je připojená k PC
-  (pokud vidíš jen `enable__mcp__remote-devices__Claude_Browser`, zavolej ho nejdřív).
+| Prohlížeč | Nástroje | Generování | Stažení souboru |
+|---|---|---|---|
+| Claude in Chrome | `mcp__claude-in-chrome__*` | ano | **ano, rovnou do `Downloads`** |
+| vestavěný prohlížeč Claude | `mcp__Claude_Browser__*` (session v desktopové aplikaci) nebo `mcp__remote-devices__Claude_Browser__*` (cloudová session připojená k PC) | ano | **ne samo**: klik na stažení otevře v panelu prohlížeče dialog Uložit, který musí potvrdit Ben (ověřeno 14. 12. 2026) |
 
-Nástroje načti najednou přes ToolSearch s prefixem jména. Když vestavěný prohlížeč není,
-použij Claude in Chrome (`mcp__claude-in-chrome__*`), pokud je v něm Gemini přihlášené.
-Když není ani jeden → **Krok 8, fallback A**.
+- Běh bez Bena (naplánovaná úloha) → **Claude in Chrome**.
+- Interaktivní běh, Chrome nedostupný → vestavěný prohlížeč; před stažením Benovi napiš,
+  ať otevře panel prohlížeče (Ctrl+Shift+B v desktopové aplikaci) a potvrdí Uložit.
+- Nástroje načti najednou přes ToolSearch s prefixem jména. Když vidíš jen
+  `enable__mcp__remote-devices__Claude_Browser`, zavolej ho nejdřív.
+- Není ani jeden prohlížeč nebo Gemini není přihlášené → **Krok 8, fallback A**.
 
 ### Postup (bez pevných souřadnic — řiď se tím, co vidíš)
 
-1. Otevři **novou kartu** s `https://gemini.google.com/app` (vestavěný prohlížeč:
-   `preview_start` s url; Chrome: `tabs_create_mcp` + `navigate`). Na každý článek nový chat.
-2. Udělej screenshot. Ověř, že je Gemini přihlášené (vidíš pole pro zprávu, ne tlačítko
-   „Přihlásit se"). Nepřihlášené → fallback A.
-3. Když je v nabídce nástrojů volba pro tvorbu obrázků („Vytvořit obrázek" / „Create
-   image"), zapni ji. Když výběr modelu nabízí kvalitnější model pro obrázky (např.
-   „Thinking" / „Pro"), vyber ho. Když hlásí vyčerpaný limit, pokračuj s výchozím a zapiš
-   to do shrnutí.
-4. Najdi pole pro zprávu (`find` „pole pro zadání zprávy Gemini" nebo `read_page`), klikni
-   do něj přes jeho referenci, vlož `[IMAGE_PROMPT]` celé a odešli Enterem nebo tlačítkem
-   Odeslat.
-5. Čekej. Obrázek trvá 30–120 s. Po 45 s udělej screenshot; když se ještě generuje,
-   čekej po 20 s, nejvýš 4 minuty celkem.
-6. Hotovo = v odpovědi je velký obrázek, ne šedá plocha ani točící se kolečko.
-   Odmítnutí nebo chyba → uprav prompt (ubrat specifika, která mohla vadit) a zkus
+Ověřeno 14. 12. 2026 (Gemini v češtině, model Nano Banana 3):
+
+1. Otevři `https://gemini.google.com/image` — rovnou režim tvorby obrázků. (Jinak
+   v chatu: „Nahrávání a nástroje" → „Vytvořit obrázek".) Na každý článek nový chat.
+2. Udělej screenshot. Přihlášení poznáš podle ikony účtu vlevo dole a pole „Popište
+   obrázek". Překryv s novinkami zavři klávesou Escape. Nepřihlášené → fallback A.
+3. Klikni do pole „Popište obrázek" (`find` „Zadejte prompt") a napiš celé
+   `[IMAGE_PROMPT]`. Ověř screenshotem, že text v poli je.
+4. **Až po napsání** nastav poměr stran: klikni na „Poměr stran" (nebo na zobrazený
+   poměr pod polem), pak `find` „16 : 9" a klikni na položku menu. Pod polem musí být
+   „16 : 9". (Když se poměr nastaví před psaním, pole občas ztratí fokus a text se nezapíše.)
+5. Odešli Enterem nebo modrou šipkou. Do 2 s se adresa změní na `/app/<id>`.
+6. Čekej 45 s, pak screenshot. Hotovo = velký obrázek v odpovědi. Když se ještě
+   generuje, čekej po 15 s, nejvýš 3 minuty celkem.
+7. Odmítnutí nebo chyba → uprav prompt (ubrat specifika, která mohla vadit) a zkus
    jednou znovu v novém chatu. Druhé selhání → fallback B.
 
-Když vstup do pole nefunguje klikem a psaním (text se neobjeví), teprve pak vlož text
-přes `javascript_tool` do `div[contenteditable="true"]` a pošli `input` event.
+**Neodcházej z chatu, dokud obrázek nestáhneš.** Účet má vypnutou aktivitu v aplikacích,
+takže se chaty neukládají: po odchodu (navigace jinam, nová karta přes stejný panel) je
+obrázek pryč.
+
+Text psaný klávesnicí funguje. JS vkládání do `div[contenteditable]` použij jen jako
+poslední možnost.
 
 ### Stažení
 
-1. Najeď myší na obrázek (`hover`) — teprve pak se ukážou ikony v jeho rohu.
-2. Najdi tlačítko **„Stáhnout obrázek v plné velikosti"** („Download full size image")
-   přes `find` a klikni na něj přes referenci. Když reference nejde, odečti jeho polohu
-   z **aktuálního** screenshotu a klikni tam. Nikdy nepoužívej souřadnice ze starších běhů.
-3. JS `.click()`, `fetch(blob:…)` ani přenos base64 nepoužívej — prohlížeč takové
-   stažení zablokuje nebo ho bezpečnostní kontrola zastaví.
-4. Ověř soubor ve složce Stažené:
+1. Najdi tlačítko **„Stáhnout obrázek v plné velikosti"** (`find` „Stáhnout") a klikni
+   na něj přes referenci. U posledního obrázku v chatu jsou ikony vidět i bez najetí myší;
+   u staršího nejdřív `hover` na obrázek.
+2. JS `.click()`, `fetch(blob:…)` ani přenos base64 nepoužívej — prohlížeč takové
+   stažení zablokuje nebo ho bezpečnostní kontrola zastaví. Tlačítko „Zkopírovat
+   obrázek" do schránky ve vestavěném prohlížeči nefungovalo.
+3. Ověř soubor ve složce Stažené (Gemini dnes ukládá `.jpeg` kolem 4–5 MB, dřív `.png`):
 
 ```powershell
 Start-Sleep -Seconds 6
@@ -158,12 +165,14 @@ Copy-Item $src.FullName $pngPath -Force
 Write-Output "Saved: $pngPath"
 ```
 
-Soubor tam do 20 s není → zopakuj hover + klik jednou. Pořád nic → fallback B.
-Poznámka: kam ukládá stažené soubory vestavěný prohlížeč, je ověřené jen pro Chrome
-(`Downloads`). Když najdeš soubor jinde, zapiš správnou cestu sem do skillu.
+Pozor: do `Downloads` stahují obrázky i jiná vlákna. Vezmi jen soubor novější než tvůj
+klik a před nahráním ho otevři (Krok 5) — musí to být tvůj stroj.
 
-Když je stažený soubor PNG, převeď ho na JPG kvality 85 (Gemini PNG má 5–10 MB, JPG kolem
-1 MB). Když je už `.jpg`, převod přeskoč a `$jpgPath = $pngPath`.
+Soubor tam do 20 s není → zopakuj hover + klik jednou. Pořád nic → fallback B.
+
+Převeď stažený soubor na JPG kvality 85 (Gemini PNG má 5–10 MB, JPG kolem
+1 MB). Když už má příponu `.jpg`, převod přeskoč a `$jpgPath = $pngPath`
+(u `.jpeg` převod proveď, zmenší ho).
 
 ```powershell
 Add-Type -AssemblyName System.Drawing
@@ -202,7 +211,9 @@ Malý diamantový vodoznak Gemini v rohu je v pořádku — prompt ho neodstran�
 `Keep everything else exactly the same, but [oprava, např. "give the tractor four wheels
 of correct size: small front wheels, large rear wheels" / "remove all lettering from the
 bonnet"].` Pak stáhni **nový** obrázek (ten poslední v chatu) a kontroluj znovu.
-Nejvýš 2 opravy. Když po nich něco neprošlo → fallback B.
+Nejvýš 2 opravy. Když po nich něco neprošlo → fallback B. (Ověřeno 14. 12.: věta
+`Keep everything else exactly the same, but remove all lettering and logos from the cab
+roof and the bonnet` odstranila nápis ZETOR a zbytek obrázku zůstal stejný.)
 
 Při interaktivním běhu (uživatel je v chatu) mu obrázek ukaž a nech ho rozhodnout.
 
@@ -328,8 +339,9 @@ nejdůležitější Krok 2: znaky stroje vždy dohledej, nevymýšlej je.
 
 ## Víc článků najednou
 
-Zpracuj je **jeden po druhém** (Krok 2–7 pro každý), každý v novém chatu. Můžeš odeslat
-prompty do více karet a čekat souběžně, ale stahuj vždy jen z jedné karty a hned soubor
+Zpracuj je **jeden po druhém** (Krok 2–7 pro každý), každý v novém chatu. V Chrome můžeš
+odeslat prompty do více karet a čekat souběžně (ve vestavěném prohlížeči ne — nová
+adresa přepíše kartu a obrázek zmizí), ale stahuj vždy jen z jedné karty a hned soubor
 přejmenuj na slug článku, ať se obrázky nepomíchají.
 
 ## Chybové stavy
@@ -340,7 +352,9 @@ přejmenuj na slug článku, ať se obrázky nepomíchají.
 | Gemini nepřihlášené / prohlížeč nedostupný | Fallback A |
 | Generování visí na šedé ploše | Zkontroluj, že prompt nemá lidi; nový chat, jednou znovu |
 | Gemini odmítne | Ubrat specifika, nový chat, jednou znovu; pak fallback B |
-| Klik na stažení nic neudělal | Nejdřív hover na obrázek, pak klik přes referenci tlačítka |
+| Klik na stažení nic neudělal (Chrome) | Klik přes referenci tlačítka „Stáhnout obrázek v plné velikosti", u staršího obrázku nejdřív hover |
+| Klik na stažení ve vestavěném prohlížeči nic neuložil | Čeká dialog Uložit v panelu prohlížeče — požádej Bena o potvrzení, nebo použij Chrome |
+| Obrázek zmizel po přechodu jinam | Chaty se neukládají — vygeneruj znovu a stáhni dřív, než odejdeš |
 | Stáhl se starý obrázek | Stahuješ z chatu s víc obrázky — klikni na ikonu u **posledního** |
 | Kontrola neprošla ani po 2 opravách | Fallback B |
 | Cloudinary nebo PUT selže | Jednou zopakuj, pak nahlas chybu |
