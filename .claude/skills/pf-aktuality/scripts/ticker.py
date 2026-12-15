@@ -312,7 +312,7 @@ def cmd_check(args: argparse.Namespace) -> int:
         return EXIT_OK
     log("mazání a editace NEJSOU dostupné — webhook zatím DELETE neumí.")
     log("Skript proto jen doplňuje do volných slotů; úklid vypíše k ručnímu smazání v adminu.")
-    log("Trvalé řešení: reference/api-patch.md.")
+    log("Trvalé řešení: doplnit DELETE a PUT do webhooku webu (vývojář).")
     return EXIT_OK
 
 
@@ -361,7 +361,7 @@ def cmd_update(args: argparse.Namespace) -> int:
     if not mutate("PUT", {"id": current.get("id"), "label": label, "text": text}):
         die(
             "editaci zatím nejde udělat programově — webhook PUT neumí. "
-            "Uprav položku v adminu, nebo nasaď reference/api-patch.md.",
+            "Uprav položku v adminu, nebo ať vývojář doplní PUT do webhooku.",
             EXIT_NO_AUTH,
         )
     logfile = log_path(args.log)
@@ -386,8 +386,8 @@ def cmd_delete(args: argparse.Namespace) -> int:
     if not mutate("DELETE", {"id": current.get("id")}):
         die(
             "mazání zatím nejde udělat programově — webhook DELETE neumí. "
-            f"Smaž #{args.id} „{current.get('label')}“ v adminu, nebo nasaď "
-            "reference/api-patch.md.",
+            f"Smaž #{args.id} „{current.get('label')}“ v adminu, nebo ať vývojář doplní "
+            "DELETE do webhooku.",
             EXIT_NO_AUTH,
         )
     log(f"smazáno #{args.id}: {current.get('label')}")
