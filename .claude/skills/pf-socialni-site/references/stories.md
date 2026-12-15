@@ -84,6 +84,7 @@ a výsledek Kroku 2.
 | `kanál instagram/facebook v Bufferu chybí` | Ben musí kanál připojit. Druhá síť se vydala. |
 | `šla ven ihned (plná fronta)` | Story vyšla hned místo ve slotu, jen nahlásit. |
 | `timeout/síť ... NEOPAKUJ` | Post možná vznikl. Neopakuj `run`, nahlas to. |
+| `429` / limit Bufferu u části story (exit 2) | Skript už čekal a zkoušel znovu. Neopakuj `run` (zdvojil by hotové story). Do shrnutí napiš `ČÁSTEČNĚ - X ze 3`, která story chybí a na jaký slot. Limit hrozí, jen když běží víc úloh naráz. |
 | `render má ...` / chyba Chromia | Nahlas. Renderer hledá Chromium v `/opt/pw-browsers` nebo `CHROMIUM_PATH`. |
 | Obdélníky místo háčků | Písma v `assets/` jsou bez češtiny. |
 

@@ -61,6 +61,7 @@ odkaz na video, stav a ID za IG, FB a YT.
 | `chybí proměnné prostředí` / `401` | Klíč chybí nebo je neplatný. Běh ukonči. |
 | `kanál ... chybí nebo je odpojený` | Ben musí kanál připojit. Ostatní sítě se vydaly. |
 | `timeout/síť ... NEOPAKUJ` | Post možná vznikl. Neopakuj `run`, nahlas to. |
+| `429` / limit Bufferu u některé sítě (exit 2) | Skript už čekal a zkoušel znovu. Neopakuj `run`, další běh by článek přeskočil jako hotový. První řádek shrnutí `ČÁSTEČNĚ - reel jen na <sítě>`, chybějící sítě nahlas. Limit hrozí, jen když běží víc úloh naráz. |
 | `fotka je pod titulkem světlá` | Reel vyšel, jen to nahlas. |
 | `render/video selhalo` | Nahlas. |
 | `tenhle článek už reel má` | Spusť znovu `candidates` a vezmi nový `→ VYBRAT`. |
