@@ -107,7 +107,7 @@ async function prepPuda(id) {
   await get('https://www.intersucho.cz/runtime/cache/maps/cz/awp/graf_AWP.png', path.join(dir, 'graf.png'));
   const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10).replace(/-/g, '_');
   let mapa = `${dir}/mapa.png`;
-  try { await get(`https://www.intersucho.cz/runtime/cache/maps/cz/awp/${y}/awp_${y}_CZ_country.png`, mapa); } catch { mapa = 'mapa nedostupná'; }
+  try { await get(`https://www.intersucho.cz/runtime/cache/maps/cz/awp/${y}/awp_${y}_CZ_country.png`, mapa); if (fs.statSync(mapa).size < 1000) throw new Error('prázdná'); } catch { mapa = 'mapa nedostupná (oblasti vezmi z textu tyden.txt)'; }
   return [
     `Podklady (${w}): perex ${dir}/perex.txt, text PDF ${pdfNote}`,
     `Obrázky (otevři přes Read): graf ${dir}/graf.png, mapa ${mapa}`,

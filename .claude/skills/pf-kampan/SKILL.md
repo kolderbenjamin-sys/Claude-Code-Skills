@@ -70,7 +70,8 @@ Nejčtenější týdne: každou neděli žebříček z profifarmar.cz. Kdo něco
 
 1. Přečti `perex.txt` a `tyden.txt` (čísla z PDF piš přesně).
 2. Otevři přes Read `graf.png` (podíl území se suchem, svislá osa = % území) a `mapa.png`
-   (nejhůř postižené oblasti). Hodnoty odečtené z grafu piš s „≈“. Když podíl území z grafu
+   (nejhůř postižené oblasti; když je nedostupná, oblasti vezmi z textu). Sucho = pásma S1 až S5,
+   S0 je jen snížená vláha a nepočítá se. Odečti poslední bod před čarou Předpověď. Hodnoty odečtené z grafu piš s „≈“. Když podíl území z grafu
    spolehlivě neodečteš, vezmi číslo z PDF, a když ani tam není, řádek nahraď (viz níže).
 3. Napiš `puda.json`. **Přesně 4 řádky**, stále stejné, mění se jen hodnoty:
 
