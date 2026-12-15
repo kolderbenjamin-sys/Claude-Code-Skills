@@ -481,7 +481,7 @@ def cmd_apply(args: argparse.Namespace) -> int:
 
     # 3) Mazat umíme jen přes admin endpoint. Když neprojde, doplňujeme
     #    jen do volných slotů a zbytek necháme uživateli.
-    deletable = can_mutate() if to_delete else True
+    deletable = can_mutate() if (to_delete and not args.dry_run) else True
     if to_delete and not deletable:
         free = MAX_ITEMS - len(current)
         log("mazání programově nejde — webhook DELETE neumí.")
