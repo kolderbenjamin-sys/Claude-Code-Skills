@@ -18,7 +18,7 @@ description: >
 Vytvoří titulní obrázek k článku na Profifarmar.cz v Gemini a nastaví ho k článku. Když
 uživatel už hotový obrázek má, použij místo toho `agro-cover-image`.
 
-Kroky jdou v pevném pořadí 1 → 7. Nepřeskakuj je a nic nezkracuj — hlavně ne prompt
+Kroky jdou v pevném pořadí 1 → 8. Nepřeskakuj je a nic nezkracuj — hlavně ne prompt
 v Kroku 3, na jeho délce a přesnosti stojí kvalita výsledku.
 
 ## Pravidla, která platí vždy
@@ -39,14 +39,20 @@ v Kroku 3, na jeho délce a přesnosti stojí kvalita výsledku.
 
 ## Krok 1 — Vyber článek
 
-Mechaniku dělá skript `S=.claude/skills/agro-journalist/scripts/clanky.py` (od kořene repa,
-lokálně `python`; bez Pythonu viz `references/powershell-zaloha.md`).
+Když volající zadal článek (id, slug nebo titulek), vezmi ten. Jinak vezmi nejnovější
+článek bez coveru.
 
-```bash
-python3 $S list --no-cover          # id | stav | kategorie | cover | titulek
-python3 $S get ID                   # detail vybraného článku
+```powershell
+$token = [System.Environment]::GetEnvironmentVariable('AI_API_KEY', 'User')
+if (-not $token) { Write-Output "[COVER-GEMINI] CHYBA — AI_API_KEY není nastavena. Viz SECRETS.md."; exit 1 }
+# Bez ?limit vrací API jen 100 záznamů — vždy limit=10000.
+$r = Invoke-WebRequest -Uri "https://profifarmar.cz/api/webhook.php?limit=10000" -Method GET `
+  -Headers @{ "Authorization" = "Bearer $token" } -UseBasicParsing
+$all = ($r.Content | ConvertFrom-Json).data
+$todo = $all | Where-Object { -not $_.cover_image_url }
+$todo | Select-Object id, slug, status, title, meta_description | Format-List
 ```
-Když volající zadal článek (id, slug nebo titulek), vezmi ten. Jinak nejnovější bez coveru.
+
 Bez coveru nic? Ukonči: `[COVER-GEMINI] INFO — všechny články už mají cover image. Žádná akce.`
 
 Ulož si `[ARTICLE]` = `{ id, slug, title, meta_title, meta_description, status }`.
@@ -103,12 +109,14 @@ Gemini (účet Profi Farmář) je přihlášené v obou prohlížečích na Beno
 | Claude in Chrome | `mcp__claude-in-chrome__*` | ano | **ano, rovnou do `Downloads`** |
 | vestavěný prohlížeč Claude | `mcp__Claude_Browser__*` (session v desktopové aplikaci) nebo `mcp__remote-devices__Claude_Browser__*` (cloudová session připojená k PC) | ano | **ne samo**: klik na stažení otevře v panelu prohlížeče dialog Uložit, který musí potvrdit Ben (ověřeno 14. 12. 2026) |
 
-- Běh bez Bena (naplánovaná úloha) → **Claude in Chrome**.
-- Interaktivní běh, Chrome nedostupný → vestavěný prohlížeč; před stažením Benovi napiš,
-  ať otevře panel prohlížeče (Ctrl+Shift+B v desktopové aplikaci) a potvrdí Uložit.
+- **Vždy Claude in Chrome**, od začátku do konce jedné dávky. Nepřepínej mezi prohlížeči:
+  vestavěný prohlížeč u stažení čeká na Benův dialog Uložit, takže by obrázek uvízl
+  a po odchodu z chatu zmizí (14. 12. 2026 to stálo zbytečný přechod na Chrome).
+- Chrome nedostupný → vestavěný prohlížeč jen když je Ben u počítače; před stažením mu napiš,
+  ať otevře panel prohlížeče (Ctrl+Shift+B) a potvrdí Uložit.
 - Nástroje načti najednou přes ToolSearch s prefixem jména. Když vidíš jen
   `enable__mcp__remote-devices__Claude_Browser`, zavolej ho nejdřív.
-- Není ani jeden prohlížeč nebo Gemini není přihlášené → **Krok 7, fallback A**.
+- Není ani jeden prohlížeč nebo Gemini není přihlášené → **Krok 8, fallback A**.
 
 ### Postup (bez pevných souřadnic — řiď se tím, co vidíš)
 
@@ -211,23 +219,96 @@ roof and the bonnet` odstranila nápis ZETOR a zbytek obrázku zůstal stejný.)
 
 Při interaktivním běhu (uživatel je v chatu) mu obrázek ukaž a nech ho rozhodnout.
 
-## Krok 6 — Nahraj a nastav cover
+## Krok 6 — Nahraj na Cloudinary (složka ČLÁNKY)
 
-Soubor musí být tam, kde běží skript (v cloudové session ho nejdřív přenes z PC přes
-`device_stage_files`). **Alt text:** česky, 1 věta, 60–125 znaků, popisuje, co je na
-obrázku vidět (ne titulek článku), nezačíná „Obrázek…"/„Fotka…", bez uvozovek.
-Např. „Starý červený traktor MTZ-82 na blátivé cestě u bývalého družstevního statku".
+Jen upload. Klíče z User env proměnných.
 
-```bash
-python3 $S cover [ARTICLE.id] [IMG_PATH] --alt "[ALT_TEXT]" --dry-run
-python3 $S cover [ARTICLE.id] [IMG_PATH] --alt "[ALT_TEXT]"
+```powershell
+$filePath = "[IMG_PATH]"
+$cloudName = [System.Environment]::GetEnvironmentVariable('CLOUDINARY_CLOUD_NAME', 'User')
+$apiKey    = [System.Environment]::GetEnvironmentVariable('CLOUDINARY_API_KEY', 'User')
+$apiSecret = [System.Environment]::GetEnvironmentVariable('CLOUDINARY_API_SECRET', 'User')
+if (-not $cloudName -or -not $apiKey -or -not $apiSecret) {
+    Write-Output "[COVER-GEMINI] CHYBA — Cloudinary env proměnné chybí (CLOUDINARY_CLOUD_NAME / CLOUDINARY_API_KEY / CLOUDINARY_API_SECRET). Viz SECRETS.md."
+    exit 1
+}
+$folder = "ČLÁNKY"
+
+$epoch = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+$timestamp = $epoch.ToString()
+$paramString = "folder=$folder&overwrite=true&timestamp=$timestamp" + $apiSecret
+$sha1 = [System.Security.Cryptography.SHA1]::Create()
+$bytes = [System.Text.Encoding]::UTF8.GetBytes($paramString)
+$hash = $sha1.ComputeHash($bytes)
+$signature = -join ($hash | ForEach-Object { $_.ToString("x2") })
+
+$boundary = [System.Guid]::NewGuid().ToString()
+$LF = "`r`n"
+$url = "https://api.cloudinary.com/v1_1/$cloudName/image/upload"
+$webRequest = [System.Net.HttpWebRequest]::Create($url)
+$webRequest.Method = "POST"
+$webRequest.ContentType = "multipart/form-data; boundary=$boundary"
+$webRequest.Timeout = 120000
+$requestStream = $webRequest.GetRequestStream()
+$encoding = [System.Text.Encoding]::UTF8
+
+function Add-FormField($stream, $boundary, $name, $value) {
+    $fieldData = "--$boundary$LF" + "Content-Disposition: form-data; name=`"$name`"$LF$LF" + "$value$LF"
+    $b = $encoding.GetBytes($fieldData)
+    $stream.Write($b, 0, $b.Length)
+}
+Add-FormField $requestStream $boundary "api_key" $apiKey
+Add-FormField $requestStream $boundary "timestamp" $timestamp
+Add-FormField $requestStream $boundary "signature" $signature
+Add-FormField $requestStream $boundary "folder" $folder
+Add-FormField $requestStream $boundary "overwrite" "true"
+
+$mimeType = "[MIME_TYPE]"
+$fileName = [System.IO.Path]::GetFileName($filePath)
+$fileHeader = "--$boundary$LF" + "Content-Disposition: form-data; name=`"file`"; filename=`"$fileName`"$LF" + "Content-Type: $mimeType$LF$LF"
+$headerBytes = $encoding.GetBytes($fileHeader)
+$requestStream.Write($headerBytes, 0, $headerBytes.Length)
+
+$fileStream = [System.IO.File]::OpenRead($filePath)
+$fileStream.CopyTo($requestStream)
+$fileStream.Close()
+$endBytes = $encoding.GetBytes("$LF--$boundary--$LF")
+$requestStream.Write($endBytes, 0, $endBytes.Length)
+$requestStream.Close()
+
+try {
+    $response = $webRequest.GetResponse()
+    $reader = New-Object System.IO.StreamReader($response.GetResponseStream())
+    Write-Output "SUCCESS: $($reader.ReadToEnd())"
+} catch [System.Net.WebException] {
+    $errReader = New-Object System.IO.StreamReader($_.Exception.Response.GetResponseStream())
+    Write-Output "ERROR: $($errReader.ReadToEnd())"
+}
 ```
-Skript zmenší soubor nad 10 MB, nahraje ho do Cloudinary složky ČLÁNKY, nastaví
-`cover_image_url` + `cover_image_alt` a ověří zápis (`RESULT {...}`). `--publish` přidej
-**jen**, když zadání výslovně řeklo „publikuj". Článek, který už cover má, přepíše jen
-s `--prepsat` na pokyn uživatele.
 
-## Krok 7 — Úklid, shrnutí, fallbacky
+Z odpovědi `SUCCESS:` vezmi `secure_url` → `[CLOUDINARY_URL]`.
+
+## Krok 7 — Nastav cover a alt (PUT)
+
+**Alt text:** česky, 1 věta, 60–125 znaků, popisuje, co je na obrázku vidět (ne titulek
+článku), nezačíná „Obrázek…"/„Fotka…". Např. „Starý červený traktor MTZ-82 na blátivé
+cestě u bývalého družstevního statku". Uvozovky v altu nepoužívej.
+
+```powershell
+$token = [System.Environment]::GetEnvironmentVariable('AI_API_KEY', 'User')
+$body = @{ id = "[ARTICLE.id]"; cover_image_url = "[CLOUDINARY_URL]"; cover_image_alt = "[ALT_TEXT]" }
+# Jen když zadání výslovně řeklo „publikuj" a článek je draft:
+# $body.status = "published"
+$bytes = [System.Text.Encoding]::UTF8.GetBytes(($body | ConvertTo-Json -Compress))
+$r = Invoke-WebRequest -Uri "https://profifarmar.cz/api/webhook.php" -Method PUT `
+  -Headers @{ "Authorization" = "Bearer $token"; "Content-Type" = "application/json; charset=utf-8" } `
+  -Body $bytes -UseBasicParsing
+Write-Output $r.Content
+```
+
+Ověř `"success":true`. Jinak jednou zopakuj, pak nahlas chybu.
+
+## Krok 8 — Úklid, shrnutí, fallbacky
 
 Smaž lokální PNG i JPG (obrázek je na Cloudinary) a vypiš:
 
@@ -255,15 +336,26 @@ nenahrávej, status neměň, zapiš
 
 Když je potřeba jen obrázek ke stroji nebo tématu (např. příspěvek do FB skupiny), udělej
 Krok 2–5: kartu vyplň podle textu příspěvku, prompt podle receptu, vygeneruj, zkontroluj.
-Krok 6 vynech, hotový soubor předej volajícímu. U skutečných historických strojů je
+Krok 6–7 vynech, hotový soubor předej volajícímu. U skutečných historických strojů je
 nejdůležitější Krok 2: znaky stroje vždy dohledej, nevymýšlej je.
 
 ## Víc článků najednou
 
-Zpracuj je **jeden po druhém** (Krok 2–6 pro každý), každý v novém chatu. V Chrome můžeš
-odeslat prompty do více karet a čekat souběžně (ve vestavěném prohlížeči ne — nová
-adresa přepíše kartu a obrázek zmizí), ale stahuj vždy jen z jedné karty a hned soubor
-přejmenuj na slug článku, ať se obrázky nepomíchají.
+**Generuj souběžně, každý obrázek ve vlastní záložce Chrome** (ne jeden po druhém). Bez
+významného důvodu se nečeká na první obrázek, než se začne druhý.
+
+1. Pro každý článek `tabs_create_mcp` (nová záložka, `/image`). Pořadí záložek = pořadí článků.
+2. V každé záložce: klik do pole, napsat prompt, nastavit 16 : 9, odeslat. Hned po odeslání
+   přejdi do další záložky a udělej totéž; obrázky se generují zároveň.
+3. Po 45 s zkontroluj záložky po řadě. Stahuj vždy jen z jedné záložky, po kliknutí počkej,
+   až v `Downloads` přibude nový soubor, a hned zapiš, který článek to je (soubory jsou
+   pojmenované náhodně). Až pak stahuj z další záložky.
+4. Obrázek, který neprošel kontrolou (Krok 5), oprav v jeho záložce, ostatní nech být.
+
+## Záložky: po sobě uklid
+Každou záložku, kterou jsi otevřel (Gemini, weby při rešerši), **zavři** (`tabs_close_mcp`)
+hned, jak ji nepotřebuješ, nejpozději před koncem běhu. Po sobě nenechávej žádnou otevřenou
+záložku ani prázdné okno vestavěného prohlížeče (`tabs_close`). Cizí záložky nezavírej.
 
 ## Chybové stavy
 

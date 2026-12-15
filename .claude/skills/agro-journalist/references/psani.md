@@ -50,6 +50,10 @@ Každé číslo, jméno a datum musí jít dohledat v uvedeném zdroji.
 - URL nikdy nedomýšlej. Zdroj = stránka otevřená přes WebFetch, ze které fakta
   opravdu čteš (výpis novinek ani prázdná stránka se nepočítá). Web vrací 403/503
   nebo ověřovací stránku → zkus jiný, a když druhý zdroj nenajdeš, téma vyměň.
+**Když WebFetch nejde** (503, 403, ověřovací stránka, např. szif.gov.cz, mechanizaceweb.cz,
+zemedelec.cz): otevři stránku v Claude in Chrome (`navigate`, pak `get_page_text`), tam
+fungují. SZIF jen bez `www`. WebSearch URL jen napovídá, fakta čti z otevřené stránky.
+Záložku po použití zavři.
 - Fakt ze snippetu WebSearch se nepočítá, dokud stránku neotevřeš. Co nemáš z otevřeného
   zdroje, do článku nepiš.
 - Když klíčová fakta článku stojí jen na agregátoru, téma vyměň.
