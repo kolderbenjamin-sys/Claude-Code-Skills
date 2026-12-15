@@ -292,7 +292,7 @@ async function run() {
   if (!DRY) {
     need('CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET');
     ch = await bufferSetup();
-    if (TEST) { ch.testTag = await testTagId(ch.orgId); console.log('TEST: posty jdou do Bufferu jako koncepty s tagem TEST-HAIKU'); }
+    if (TEST) { ch.testTag = await testTagId(ch.orgId); console.log('TEST: reel jde do Bufferu jako koncepty s tagem TEST-HAIKU'); }
     const done = await articlesWithReel(ch.orgId);
     if (!TEST && done.has(String(a.id))) fail('tenhle článek už reel má (Buffer, posledních 7 dní) — spusť candidates a vezmi jiný');
   }

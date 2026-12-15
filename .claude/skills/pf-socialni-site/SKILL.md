@@ -51,7 +51,7 @@ souboru (`story_`, `social_`, `reel_` + `<RRRR-MM>_<id článku>`) a ze zamrazen
 - `--dry-run` nebo `PF_DRY_RUN=1`: jen render do `/tmp`, nic se nenahraje ani nenaplánuje.
 - `--test` nebo `PF_TEST=1`: v Bufferu vzniknou jen **koncepty** s tagem `TEST-HAIKU`, nic nevyjde.
   Smaže je `node "$P/scripts/stories.mjs" cleanup-test` (maže všechny koncepty s tímto tagem).
-  Čas konceptu v testu se může lišit od ostrého slotu (koncept nikdy nevyjde).
+  Testovací koncept má čas zítra (Buffer chce budoucí čas), ostrý běh jde na dnešní slot.
 - Testy jednotlivých režimů nespouštěj souběžně: Buffer pak vrací limit požadavků (429).
 
 **Shrnutí a notifikace.** Shrnutí česky, první řádek = výsledek nebo co selhalo. Nikdy nehlas úspěch,

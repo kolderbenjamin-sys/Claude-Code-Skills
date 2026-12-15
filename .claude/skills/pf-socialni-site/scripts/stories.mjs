@@ -351,7 +351,7 @@ async function run() {
   if (!DRY) {
     need('CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET');
     ch = ch0;
-    if (TEST) { ch.testTag = await testTagId(ch.orgId); console.log('TEST: posty jdou do Bufferu jako koncepty s tagem TEST-HAIKU, log se nemění'); }
+    if (TEST) { ch.testTag = await testTagId(ch.orgId); console.log('TEST: story jdou do Bufferu jako koncepty s tagem TEST-HAIKU'); }
     if (!ch.ig && !ch.fb) fail('v Bufferu chybí Instagram i Facebook kanál');
   }
   const now = new Date();
