@@ -38,6 +38,6 @@ Průhledné PNG 1024×1024:
 - zelená (na světlé): `https://res.cloudinary.com/dxrpsbvx2/image/upload/v1788085099/BRAND/profifarmar-logo-zelene.png`
 
 ## Formáty pro sociální sítě
-- feed příspěvek: 1080×1334 (vlastní render, `agro-socials-cloud`)
+- feed příspěvek: 1080×1334 (vlastní render, `pf-socialni-site`)
 - story a reel: 1080×1920 (9:16)
 - titulní obrázek článku: 16:9

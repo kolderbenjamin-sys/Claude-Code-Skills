@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Zabalí skilly z repa do zipů pro ruční upload na claude.ai (Customize -> Skills).
 
-  python3 zabal.py agro-journalist agro-publisher [--out DIR]
+  python3 zabal.py pf-clanky pf-kampan [--out DIR]
   python3 zabal.py --zmenene [--out DIR]     # všechny, které se liší od účtu (podle skills_diff)
 
 Vynechá __pycache__, *.pyc a soubory .DS_Store. Před zabalením zkontroluje frontmatter

@@ -20,12 +20,11 @@ Který skill co potřebuje:
 
 | Skill | Běží kde | Potřebuje |
 |---|---|---|
-| `agro-journalist`, `agro-publisher` | lokálně i cloud | `AI_API_KEY` |
-| `agro-cover-image`, `agro-cover-image-gemini` | lokálně | `AI_API_KEY`, `CLOUDINARY_*` |
-| `agro-socials-cloud`, `agro-stories-cloud`, `profifarmar-reels` | cloud úloha | `AI_API_KEY`, `CLOUDINARY_*`, `BUFFER_API_KEY` |
-| `profifarmar-kampan` | cloud úloha | `CLOUDINARY_*`, `BUFFER_API_KEY` |
-| `agro-aktuality` | cloud úloha | `AI_API_KEY` |
-| `profifarmar-views` | lokálně | nic (veřejné API) |
+| `pf-clanky` | lokálně i cloud | `AI_API_KEY`, pro obrázky i `CLOUDINARY_*` |
+| `pf-socialni-site` | cloud úloha i ručně | `AI_API_KEY`, `CLOUDINARY_*`, `BUFFER_API_KEY` |
+| `pf-kampan` | cloud úloha | `CLOUDINARY_*`, `BUFFER_API_KEY` |
+| `pf-aktuality` | cloud úloha | `AI_API_KEY` |
+| `pf-views` | lokálně | nic (veřejné API) |
 
 ---
 
@@ -70,7 +69,7 @@ Vypíše jen délku, ne hodnotu — klíč se tak neobjeví ve výstupu ani v hi
 
 ## B) Cloud skilly — Environment v Claude Code
 
-Skilly s příponou `-cloud` (a `agro-aktuality`) běží jako Routine v cloudu, kde žádné
+Skilly v naplánovaných úlohách (`pf-socialni-site`, `pf-kampan`, `pf-aktuality`) běží v cloudu, kde žádné
 Windows proměnné nejsou. Klíče se zadávají do **Environment**:
 
 1. [claude.ai/code](https://claude.ai/code) → **Environments**

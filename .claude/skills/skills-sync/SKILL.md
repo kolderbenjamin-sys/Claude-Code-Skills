@@ -15,8 +15,9 @@ metadata:
 
 # skills-sync
 
-**Zdroj pravdy je repo** (`.claude/skills/` v `main`). Cloud úlohy čtou skilly z repa,
-interaktivní sessions na claude.ai z účtu. Účet se aktualizuje jen ručně nahráním zipu
+**Skilly běží z účtu claude.ai** (naplánované cloud úlohy i interaktivní sessions), repo
+(`.claude/skills/` v `main`) je záloha a místo, kde se mění. Změna platí, až když se zip nahraje
+na účet. Účet se aktualizuje jen ručně nahráním zipu
 (Customize → Skills), lokální kopie `~/.claude/skills/synced/` se při každém syncu přepíše,
 takže do ní nikdy nezapisuj.
 

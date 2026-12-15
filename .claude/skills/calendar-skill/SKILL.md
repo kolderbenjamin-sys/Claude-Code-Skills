@@ -28,7 +28,7 @@ Ben typicky nemluví v imperativech pro tebe ("přidej úkol") — spíš jen p�
 
 ## Co NEPATŘÍ do tohoto kalendáře
 
-Nezapisuj sem věci, které už běží jako plně autonomní pipeline a nepotřebují ruční dohled: psaní agro článků (skill `agro-journalist`) a publikování na sociální sítě (skilly `agro-socials-cloud`, `agro-stories-cloud`, `profifarmar-reels`). Pokud Ben zmíní něco v této oblasti, zvaž jestli nejde spíš o spuštění existující pipeline než o nový úkol k naplánování.
+Nezapisuj sem věci, které už běží jako plně autonomní pipeline a nepotřebují ruční dohled: psaní agro článků (skill `pf-clanky`) a publikování na sociální sítě (skill `pf-socialni-site`). Pokud Ben zmíní něco v této oblasti, zvaž jestli nejde spíš o spuštění existující pipeline než o nový úkol k naplánování.
 
 ## Postup
 
@@ -64,10 +64,10 @@ Nezapisuj sem věci, které už běží jako plně autonomní pipeline a nepotř
 
 **Ty vytvoříš** celodenní událost na nejbližší volný den, summary: "Přidat retry logiku do Buffer publish skriptu (~1h)", description:
 ```
-Doporučeno: Cowork (skill-creator) — jde o úpravu existujícího agro-publisher/agro-socials skillu, ne o samostatný repo projekt.
+Doporučeno: Cowork (skill-creator) — jde o úpravu existujícího skillu pf-clanky nebo pf-socialni-site, ne o samostatný repo projekt.
 
 Prompt:
-Chci přidat retry logiku do publish kroku mé agro pipeline (Buffer API volání v agro-socials/agro-publisher skillu) — občas Buffer spadne/timeoutne a post se ztratí. Než začneš upravovat, doptej se mě na:
+Chci přidat retry logiku do publish kroku mé agro pipeline (Buffer API volání ve skillu pf-socialni-site) — občas Buffer spadne/timeoutne a post se ztratí. Než začneš upravovat, doptej se mě na:
 1. Kolik pokusů o retry a jaký interval mezi nimi (fixní, nebo exponenciální backoff)?
 2. Jak poznat, že Buffer volání selhalo vs. jen pomalu odpovědělo (timeout hranice)?
 3. Co se má stát, když selžou i všechny retry — má se mi to nahlásit, uložit jako draft, nebo zkusit jinou cestu?
