@@ -3310,5 +3310,82 @@
   "at": "2026-12-13T10:57:34.458Z",
   "mode": "shareNow",
   "retried": false
+ },
+ {
+  "id": "K2-puda-2026-51",
+  "slot": "ig-post",
+  "ok": true,
+  "postId": "6b226f8772fba15f742daef4",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-16T11:01:26.353Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-puda-2026-51",
+  "slot": "ig-story",
+  "ok": true,
+  "postId": "6b226f9952fdc184d009af56",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-16T11:01:41.405Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-puda-2026-51",
+  "slot": "ig-reel",
+  "ok": true,
+  "postId": "6b226faa8a243a38de39136e",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-16T11:02:01.607Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-puda-2026-51",
+  "slot": "fb-post",
+  "ok": true,
+  "postId": "6b226fb572fba15f742dd6b4",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-16T11:02:13.002Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-puda-2026-51",
+  "slot": "fb-story",
+  "ok": true,
+  "postId": "6b226fbc72fba15f742de6cd",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-16T11:02:20.400Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-puda-2026-51",
+  "slot": "fb-reel",
+  "ok": true,
+  "postId": "6b226fc172fba15f742df247",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-16T11:02:24.975Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-puda-2026-51",
+  "slot": "yt-reel",
+  "ok": false,
+  "postId": null,
+  "status": "create_failed",
+  "info": "\"Limit reached: You have already scheduled the maximum number of posts YouTube allows in a day (1). Please consider scheduling this post for another day.. Check your plan limits with get_account.\"",
+  "at": "2026-12-16T11:02:31.699Z",
+  "mode": "shareNow",
+  "retried": false
  }
 ]
