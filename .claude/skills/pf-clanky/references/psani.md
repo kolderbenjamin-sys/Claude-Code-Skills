@@ -42,6 +42,7 @@ neplatí. Každé číslo, jméno a datum musí jít dohledat v tomto zdroji.
 | urad | úřad, EU, legislativa, statistika (mze.gov.cz, szif.gov.cz, pgrlf.cz, ukzuz.cz, svscr.cz, chmi.cz, csu.gov.cz, agriculture.ec.europa.eu, eur-lex.europa.eu) |
 | vyzkum | výzkumný ústav, univerzita (vuzt.cz, vurv.cz, mendelu.cz) |
 | vyrobce | tisková zpráva nebo web výrobce (deere.com, newholland.com, krone.de ...) |
+| zajmova | zájmová organizace (asz.cz, agrokom.cz, zscr.cz, cmsm.cz, cmzu.cz, apic.cz): jen její stanovisko nebo tisková zpráva, v textu uvedené jako stanovisko; nikdy fakta o dotacích a legislativě |
 
 Pravidla (skript je kontroluje):
 - Zdroj musí být na seznamu povolených. Jiný web (i oficiální) navrhni Benovi k doplnění, nepoužívej ho.

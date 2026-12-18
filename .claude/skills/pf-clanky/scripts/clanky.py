@@ -20,7 +20,7 @@ PF_DRY_RUN=1 vynutí --dry-run u post/put/delete.
 
 Formát DAVKA.json: {"clanky": [{"title", "perex", "meta_title", "meta_description",
 "body" (bez odstavce Zdroje), "category_id", "tags": [..], "zdroje": [{"url", "nazev",
-"typ": urad|vyrobce|vyzkum, "datum": "RRRR-MM-DD"}]}]}. Právě JEDEN zdroj ze seznamu
+"typ": urad|vyrobce|vyzkum|zajmova, "datum": "RRRR-MM-DD"}]}]}. Právě JEDEN zdroj ze seznamu
 references/zdroje.json. Odstavec Zdroj do body doplní skript. Status se nezadává, POST je vždy draft.
 """
 from __future__ import annotations
@@ -130,7 +130,7 @@ def strip_tags(s: str) -> str:
 
 # ---------- zdroje (ozdrojování) ----------
 # Seznam domén je v references/zdroje.json (povolené, černá listina). Jeden primární zdroj na článek.
-TYPY = {"urad", "vyrobce", "vyzkum"}
+TYPY = {"urad", "vyrobce", "vyzkum", "zajmova"}
 ZDROJE_CFG = json.loads((Path(__file__).resolve().parent.parent / "references" / "zdroje.json").read_text(encoding="utf-8"))
 POVOLENE = {d: t for t, ds in ZDROJE_CFG["povolene"].items() for d in ds}
 CERNA = tuple(ZDROJE_CFG["cerna_listina"])
@@ -199,6 +199,11 @@ def check_zdroje(a: dict, p: str, net: bool) -> tuple[list[str], list[str]]:
             err.append(f"{q} ({d}): dotace a legislativa potřebují aktuální zdroj, tenhle je starý {stari} dní")
         elif stari > 365 and "historie" not in [t.lower() for t in a.get("tags") or []]:
             warn.append(f"{q} ({d}): zdroj je starší než rok ({datum}), ověř aktuálnost nebo dej tag historie")
+    if typ == "zajmova":
+        if je_dotace(a):
+            err.append(f"{q}: zájmová organizace ({d}) nesmí být zdrojem faktů o dotacích a legislativě, potřebuješ úřad")
+        else:
+            warn.append(f"{q}: zájmová organizace ({d}) = piš to jako její stanovisko, ne jako ověřený fakt")
     if je_dotace(a) and typ != "urad":
         err.append(f"{q}: dotace, legislativa a programy chtějí zdroj typu úřad (MZe, SZIF, PGRLF, EU)")
     if net:
