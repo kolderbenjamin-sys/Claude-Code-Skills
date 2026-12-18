@@ -130,3 +130,6 @@ duplicity proti tomu, co v pásku běží. Staré logy leží v `archiv/`.
 Všechny skripty denních úloh znají `PF_DRY_RUN=1` (nic se nenahraje ani nezveřejní)
 a `pf-socialni-site` i `PF_TEST=1` (koncepty v Bufferu s tagem TEST-HAIKU, smaže je
 `scripts/stories.mjs cleanup-test`). Testovací články se na web nikdy neposílají.
+
+**Úklid testů (Ben 18. 12. 2026):** každý testovací běh nejdřív spustí `cleanup-test` (Buffer koncepty
+`TEST-HAIKU` i Cloudinary `SOCIALS/test_*`) a po vyhodnocení ho spustí znovu. Testy se nehromadí.
