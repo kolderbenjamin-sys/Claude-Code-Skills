@@ -164,6 +164,20 @@ async function testTagId(orgId) {
   if (!id) fail(`nepodařilo se založit tag ${TEST_TAG}: ${c.error ?? JSON.stringify(c.data).slice(0, 200)}`);
   return id;
 }
+// Úklid testovacích souborů na Cloudinary: maže JEN public_id začínající SOCIALS/test_ (ostré mají story_/social_/reel_).
+async function cleanupCloudinaryTest() {
+  const { CLOUDINARY_CLOUD_NAME: cloud, CLOUDINARY_API_KEY: key, CLOUDINARY_API_SECRET: secret } = process.env;
+  if (!cloud || !key || !secret) return { deleted: 0, note: 'Cloudinary proměnné chybí, úklid souborů přeskočen' };
+  let deleted = 0;
+  for (const type of ['image', 'video']) {
+    const url = `https://api.cloudinary.com/v1_1/${cloud}/resources/${type}/upload?prefix=${encodeURIComponent('SOCIALS/test_')}`;
+    const r = await fetch(url, { method: 'DELETE', headers: { Authorization: 'Basic ' + Buffer.from(`${key}:${secret}`).toString('base64') }, signal: AbortSignal.timeout(60000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return { deleted, note: `Cloudinary ${type}: HTTP ${r.status} ${j.error?.message ?? ''}` };
+    deleted += Object.values(j.deleted ?? {}).filter((v) => v === 'deleted').length;
+  }
+  return { deleted };
+}
 async function cleanupTest() {
   const ch = await bufferSetup();
   const tag = await testTagId(ch.orgId);
@@ -181,6 +195,9 @@ async function cleanupTest() {
     if (problems.length) break;
   }
   console.log(`Smazáno testovacích postů: ${deleted}`);
+  const cl = await cleanupCloudinaryTest().catch((e) => ({ deleted: 0, note: String(e) }));
+  console.log(`Smazáno testovacích souborů na Cloudinary: ${cl.deleted}`);
+  if (cl.note) problems.push(cl.note);
   for (const p of problems) console.log('HLÁSIT: ' + p);
   out({ ok: !problems.length, deleted, problems }, problems.length ? 2 : 0);
 }

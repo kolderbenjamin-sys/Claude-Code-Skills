@@ -51,6 +51,10 @@ souboru (`story_`, `social_`, `reel_` + `<RRRR-MM>_<id článku>`) a ze zamrazen
 - `--dry-run` nebo `PF_DRY_RUN=1`: jen render do `/tmp`, nic se nenahraje ani nenaplánuje.
 - `--test` nebo `PF_TEST=1`: v Bufferu vzniknou jen **koncepty** s tagem `TEST-HAIKU`, nic nevyjde.
   Smaže je `node "$P/scripts/stories.mjs" cleanup-test` (maže všechny koncepty s tímto tagem).
+  `cleanup-test` maže i testovací soubory na Cloudinary (jen `SOCIALS/test_*`, ostré mají `story_`/`social_`/`reel_`).
+  **Pravidlo úklidu (Ben 18. 12.):** každý testovací běh začíná `cleanup-test` (smaže zbytky předchozího testu)
+  a po vyhodnocení se spustí `cleanup-test` znovu. Testovací koncepty a soubory se nikdy nehromadí.
+  Žádné `rm -rf` ani subagent kvůli úklidu, stačí tento příkaz.
   Testovací koncept postu a reelu má čas zítra (Buffer chce budoucí čas), ostrý běh jde na dnešní slot.
 - Testy jednotlivých režimů nespouštěj souběžně: Buffer pak vrací limit požadavků (429).
 
