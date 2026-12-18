@@ -18,6 +18,8 @@ Bez Pythonu (jen PowerShell) postupuj u obrázků podle `references/powershell-z
 
 ## Společná pravidla
 
+**Zdroje.** Jeden primární zdroj na článek, jen oficiální weby ze `references/zdroje.json`. Web z černé listiny (konkurenční agroportály) se nepoužije ani jako zdroj faktů, ani jako inspirace k tématu. Počet článků: minimálně 1 denně, preferujeme víc, bez horního limitu. Nedostupný web nejdřív zkus všemi cestami (cloud, vestavěný prohlížeč, Claude in Chrome, browser in cloud).
+
 **Skript.** Všechno, co jde přes API, dělá `scripts/clanky.py` ve složce tohoto skillu (řádek
 „Base directory for this skill“ při jeho načtení). Každý příkaz Bash je nový shell, proto:
 

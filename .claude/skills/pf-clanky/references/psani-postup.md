@@ -1,6 +1,6 @@
 # Režim PSANÍ - nové články
 
-Vytvoří dávku článků (výchozí 3) jako **draft** na Profifarmar.cz. Nikdy nic nepublikuje:
+Vytvoří dávku článků jako **draft** (minimálně 1 denně, počet není pevný, horní limit není) na Profifarmar.cz. Nikdy nic nepublikuje:
 publikuje se až s titulním obrázkem (režim OBRÁZEK GEMINI) nebo na Benův pokyn.
 
 Skript: `S="$P/scripts/clanky.py"` (`P` = složka skillu; lokálně
