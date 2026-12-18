@@ -24,7 +24,12 @@ const API = 'https://profifarmar.cz/api/webhook.php';
 const BUFFER = 'https://mcp.buffer.com/mcp';
 const TZ = 'Europe/Prague';
 // Sloty: IG v celou, FB o 90 s později (ať Meta nečte IG+FB naráz jako spam burst).
-const SLOTS = ['06:30', '12:00', '20:00'];
+const SLOTS = ['06:30', '12:00', '20:00']; // základ pro 3 story; při víc story se sloty rovnoměrně rozloží (slotsFor)
+function slotsFor(n) {
+  if (n <= SLOTS.length) return SLOTS.slice(0, Math.max(n, 1));
+  const od = 6 * 60 + 30, doo = 20 * 60, krok = (doo - od) / (n - 1);
+  return Array.from({ length: n }, (_, i) => { const m = Math.round(od + i * krok); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; });
+}
 const FB_OFFSET_S = 90;
 const TITLE_MAX = 70;
 const EAGER = 'w_1080,c_scale,q_auto:good,f_jpg,fl_progressive:none'; // IG bere jen baseline JPEG
@@ -311,7 +316,6 @@ function validatePlan(plan, articles, done) {
   const errs = [];
   const byId = new Map(articles.map((a) => [String(a.id), a]));
   if (!Array.isArray(plan.stories) || plan.stories.length === 0) errs.push('plan.stories musí být neprázdné pole');
-  if ((plan.stories ?? []).length > 3) errs.push('maximálně 3 story');
   const seen = new Set();
   for (const [i, s] of (plan.stories ?? []).entries()) {
     const n = `story ${i + 1}`;
@@ -357,7 +361,7 @@ async function run() {
   const now = new Date();
   const today = pragueParts(now).date;
   // Sloty dnes; uplynulé se posunou na zítřek. Seřazeno chronologicky, novější článek do dřívějšího slotu.
-  const slots = SLOTS.map((hm) => {
+  const slots = slotsFor(plan.stories.length).map((hm) => {
     let d = pragueToDate(today, hm);
     if (d <= now) d = pragueToDate(addDays(today, 1), hm);
     return { hm, d };
@@ -418,7 +422,7 @@ async function run() {
   }
 
   const ok = results.filter((r) => r.status === 'ok' || r.status === 'dry-run').length;
-  if (ok < 3) problems.push(`naplněno ${ok} ze 3 slotů`);
+  if (ok < plan.stories.length) problems.push(`naplněno ${ok} z ${plan.stories.length} slotů`);
   console.log('');
   for (const r of results) {
     console.log(`${r.status === 'failed' ? '✗' : '✓'} ${r.due_prague}  „${r.titulek}“ (${r.kategorie})`);

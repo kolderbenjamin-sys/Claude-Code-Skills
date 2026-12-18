@@ -294,7 +294,7 @@ async function perexOf(slug) {
   } catch { return null; }
 }
 
-// Okno: včera 18:00 → teď (Praha). Kandidáti = 3 nejnovější publikované v okně, které ještě nemají post.
+// Okno: včera 18:00 → teď (Praha). Kandidáti = všechny publikované v okně, které ještě nemají post (bez pevného limitu).
 async function candidates() {
   const isPosted = await postedKeys((await bufferSetup()).orgId);
   const articles = await fetchArticles();
@@ -305,9 +305,9 @@ async function candidates() {
     .map((a) => ({ a, d: parsePublished(a.published_at) }))
     .filter((x) => x.d && x.d >= from && x.d <= now)
     .sort((x, y) => y.d - x.d);
-  const top = inWindow.slice(0, 3);
+  const top = inWindow;
   const free = top.filter((x) => !isPosted(x.a));
-  console.log(`Okno ${pragueParts(from).date} 18:00 až teď: ${inWindow.length} článků, z 3 nejnovějších bez postu: ${free.length}`);
+  console.log(`Okno ${pragueParts(from).date} 18:00 až teď: ${inWindow.length} článků, bez postu: ${free.length}`);
   const rows = [];
   for (const { a, d } of free) {
     const perex = await perexOf(a.slug);

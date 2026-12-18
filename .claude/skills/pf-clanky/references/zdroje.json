@@ -1,0 +1,88 @@
+{
+  "_pozn": "Jediný seznam zdrojů pro psaní článků. Schvaluje Ben. Změny jen s jeho svolením.",
+  "povolene": {
+    "urad": [
+      "mze.gov.cz",
+      "eagri.cz",
+      "szif.gov.cz",
+      "szif.cz",
+      "pgrlf.cz",
+      "ukzuz.cz",
+      "svscr.cz",
+      "chmi.cz",
+      "intersucho.cz",
+      "csu.gov.cz",
+      "czso.cz",
+      "mzp.cz",
+      "mpo.cz",
+      "mzv.cz",
+      "gov.cz",
+      "agriculture.ec.europa.eu",
+      "ec.europa.eu",
+      "europa.eu",
+      "eur-lex.europa.eu",
+      "europarl.europa.eu",
+      "consilium.europa.eu",
+      "efsa.europa.eu",
+      "fao.org",
+      "oecd.org",
+      "usda.gov"
+    ],
+    "vyzkum": [
+      "vuzt.cz",
+      "vurv.cz",
+      "vuzv.cz",
+      "mendelu.cz",
+      "czu.cz"
+    ],
+    "vyrobce": [
+      "deere.com",
+      "newholland.com",
+      "casece.com",
+      "kuhn.com",
+      "krone.de",
+      "amazone.de",
+      "lemken.com",
+      "valtra.com",
+      "zetor.com",
+      "kubota.cz",
+      "nexat.de",
+      "fendt.com",
+      "claas.com",
+      "horsch.com",
+      "poettinger.at",
+      "massey-ferguson.com",
+      "agritechnica.com",
+      "eurotier.com"
+    ],
+    "zajmova": [
+      "asz.cz",
+      "agrokom.cz",
+      "zscr.cz",
+      "cmsm.cz",
+      "cmzu.cz",
+      "apic.cz"
+    ]
+  },
+  "inspirace_jen_namet": [
+    "agrarheute.com",
+    "profi.de",
+    "topagrar.com",
+    "farmersweekly.co.uk"
+  ],
+  "cerna_listina": [
+    "agroportal24h.cz",
+    "agroportal.cz",
+    "agroaktualne.cz",
+    "zemedelec.cz",
+    "mechanizaceweb.cz",
+    "zemedelstvi.cz",
+    "agroweb.cz",
+    "agropress.cz",
+    "agronavigator.cz",
+    "infodnes.cz",
+    "news.google.com",
+    "landwirt.com"
+  ],
+  "_zajmova": "Zájmové organizace (Asociace soukromého zemědělství, Agrární komora, Zemědělský svaz, ČMSM, ČMZU, APIC) jen jako zdroj jejich vlastních stanovisek a tiskových zpráv, v textu uvedených jako stanovisko organizace. Ne pro fakta o dotacích a legislativě."
+}

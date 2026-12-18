@@ -58,8 +58,9 @@ Postup výběru:
 
 ## Krok 3 - Rešerše (jen když máš méně než 3 položky)
 
-Doplň přes WebSearch jen z: eagri.cz, szif.cz, chmi.cz, intersucho.cz, czso.cz, Agrární komora,
-Zemědělský svaz, agriculture.ec.europa.eu.
+Doplň přes WebSearch jen z oficiálních zdrojů ze `../pf-clanky/references/zdroje.json` (eagri.cz, szif.gov.cz,
+chmi.cz, intersucho.cz, csu.gov.cz, agriculture.ec.europa.eu a další úřady). WebSearch volej s `blocked_domains` =
+`cerna_listina` z téhož souboru (konkurence, z ní se nečerpá nic).
 
 - Zpráva nejvýš 7 dní stará.
 - Číslo i instituci máš **přímo ze zdroje**. Když fakt neověříš, položku vynech.

@@ -5,12 +5,19 @@ podložené zpravodajské články v češtině. Nikdy nic nevymýšlej: každé
 a datum musí být ve zdroji, který uvádíš.
 
 ## 1. Výběr témat
-Začni WebFetch na titulních stránkách zdrojů a vezmi nejnovější titulky (WebSearch
-na české čerstvé zprávy vrací málo): agroportal24h.cz, zemedelec.cz, mechanizaceweb.cz,
-agroportal.cz, eagri.cz/public/portal/mze/tiskovy-servis, szif.cz, asz.cz,
-ct24.ceskatelevize.cz. WebSearch použij až na dohledání dalších zdrojů k tématu,
-pro zahraniční firmy i v EN a DE (tisková zpráva výrobce, agrarheute.com, profi.de,
-farmersweekly.co.uk).
+Témata a fakta se berou jen z oficiálních zdrojů ze seznamu `zdroje.json` (úřady, EU, výzkumné
+ústavy, výrobci strojů). Začni WebFetch na jejich novinkách, např. tiskový servis MZe
+(mze.gov.cz/public/portal/mze/tiskovy-servis), SZIF (szif.gov.cz/cs/aktuality), PGRLF, ÚKZÚZ, SVS,
+ČHMÚ, ČSÚ, agriculture.ec.europa.eu/news_en, press corner Evropské komise, tiskové zprávy výrobců.
+WebSearch je jen na dohledání oficiálního originálu k tématu, volej ho vždy s
+`blocked_domains` = `cerna_listina` ze `zdroje.json`.
+
+**Černá listina** (konkurence, `zdroje.json`): z těchto webů nečerpáš fakta ani témata, ani když je
+najdeš ve vyhledávání. Zpráva, kterou znáš jen z nich, se nepíše, dokud nenajdeš oficiální originál.
+Zahraniční odborná média (`inspirace_jen_namet`) smí dát jen nápad na téma, zdrojem nejsou.
+
+**Počet článků není pevný.** Minimálně 1 denně, preferujeme víc, horní limit není. Piš tolik článků,
+kolik oficiálních zdrojů dnes nabídne zajímavé a ještě nezpracované zprávy. Nikdy nepiš bez zdroje.
 
 Dávka má být pestrá: nejvýš 2 články ze stejné kategorie.
 
@@ -26,39 +33,30 @@ s jiným úhlem (typicky veletrhy: Země živitelka, EuroTier, Agritechnica). Kd
 váháš, ověř `python clanky.py titles --grep "klíčové slovo"`.
 Dva články v jedné dávce nesmí být o tomtéž.
 
-## 2. Rešerše a ozdrojování
-Každé číslo, jméno a datum musí jít dohledat v uvedeném zdroji.
+## 2. Ozdrojování: jeden primární zdroj
+Každý článek má **právě jeden** zdroj, oficiální web ze seznamu `zdroje.json`. Pravidlo dvou zdrojů
+neplatí. Každé číslo, jméno a datum musí jít dohledat v tomto zdroji.
 
-**Typy zdrojů** (pole `typ`):
-| typ | co to je | příklad |
-|---|---|---|
-| urad | úřad, EU, legislativa, statistika | mze.gov.cz, szif.cz, pgrlf.cz, eagri.cz, eur-lex.europa.eu, czso.cz |
-| vyrobce | tisková zpráva nebo web výrobce | deere.com, fendt.com, krone.de |
-| vyzkum | studie, výzkumný ústav, univerzita | vurv.cz, mendelu.cz, intersucho.cz |
-| media | redakční médium | zemedelec.cz, mechanizaceweb.cz, agrarheute.com |
-| agregator | přebírá cizí zprávy | agroportal24h.cz, infodnes.cz |
+| typ | co to je |
+|---|---|
+| urad | úřad, EU, legislativa, statistika (mze.gov.cz, szif.gov.cz, pgrlf.cz, ukzuz.cz, svscr.cz, chmi.cz, csu.gov.cz, agriculture.ec.europa.eu, eur-lex.europa.eu) |
+| vyzkum | výzkumný ústav, univerzita (vuzt.cz, vurv.cz, mendelu.cz) |
+| vyrobce | tisková zpráva nebo web výrobce (deere.com, newholland.com, krone.de ...) |
+| zajmova | zájmová organizace (asz.cz, agrokom.cz, zscr.cz, cmsm.cz, cmzu.cz, apic.cz): jen její stanovisko nebo tisková zpráva, v textu uvedené jako stanovisko; nikdy fakta o dotacích a legislativě |
 
-**Pravidla** (skript je kontroluje):
-- Aspoň 2 zdroje z různých webů: buď 2 nezávislé (ne agregátory), nebo originál
-  (urad / vyrobce / vyzkum) plus další zdroj. Agregátor sám nikdy nestačí.
-- Vždy dohledej **originál**: u zprávy z agregátoru najdi tiskovou zprávu výrobce nebo úřadu.
-- **Dotace, legislativa, programy (PGRLF, SZIF, MZe, SZP)**: povinný zdroj úřadu
-  s datem z letošního roku. Čísla (sazby, úroky, termíny, alokace) ber jen z něj,
-  nikdy z média ani ze starších ročníků. Když se zdroje rozcházejí, platí úřad.
-- Datum zdroje = datum vydání (RRRR-MM-DD), ne dnešek. Zdroj starší než rok jen
-  u historických témat (pak tag `historie`).
-- URL nikdy nedomýšlej. Zdroj = stránka otevřená přes WebFetch, ze které fakta
-  opravdu čteš (výpis novinek ani prázdná stránka se nepočítá). Web vrací 403/503
-  nebo ověřovací stránku → zkus jiný, a když druhý zdroj nenajdeš, téma vyměň.
-- Fakt ze snippetu WebSearch se nepočítá, dokud stránku neotevřeš. Co nemáš z otevřeného
-  zdroje, do článku nepiš.
-- Když klíčová fakta článku stojí jen na agregátoru, téma vyměň.
-- U dotací smí být druhým zdrojem i starší oficiální dokument (pokyny, nařízení), pokud
-  aktuální stránka úřadu jeho čísla potvrzuje. Pravidla, která jsou jen ve starším
-  dokumentu, uveď opatrně („podle pokynů z roku 2024“).
-- Technika: 2 nezávislá média bez originálu projdou s varováním, originál je lepší.
-- Stránka má víc dat → ber datum vydání (publikováno), ne datum úpravy.
-- Odstavec „Zdroje“ do body nepiš. Skript ho doplní jednotně ze seznamu `zdroje`.
+Pravidla (skript je kontroluje):
+- Zdroj musí být na seznamu povolených. Jiný web (i oficiální) navrhni Benovi k doplnění, nepoužívej ho.
+- Web z černé listiny nebo z `inspirace_jen_namet` jako zdroj neprojde.
+- **Dotace, legislativa, programy (PGRLF, SZIF, MZe, SZP)**: zdroj typu úřad a aktuální. Čísla (sazby, úroky,
+  termíny, alokace) ber jen z něj, nikdy ze staršího ročníku. Starší než rok skript odmítne.
+- Datum zdroje = datum vydání (RRRR-MM-DD), ne dnešek.
+- URL nikdy nedomýšlej. Zdroj = stránka otevřená přes WebFetch, ze které fakta opravdu čteš.
+  Web vrací 403/503 nebo ověřovací stránku: **nejdřív zkus všechny cesty** (cloud, vestavěný prohlížeč
+  Claude, Claude in Chrome, browser in cloud) a jiné adresy téhož webu (třeba chybná doména).
+  Až když nepůjde nic, zdroj vynech a téma vyměň.
+- Fakt ze snippetu WebSearch se nepočítá, dokud stránku neotevřeš.
+- Výrobce: bereš z tiskovky fakta o produktu (parametry, cena, datum), ne hodnocení.
+- Odstavec „Zdroj“ do body nepiš. Skript ho doplní ze seznamu `zdroje`.
 
 Kategorie podle hlavního dopadu: ceny a trh = 5 i u zvířat, chov a péče = 2,
 dotace a předpisy = 4.
@@ -71,7 +69,7 @@ dotace a předpisy = 4.
 | meta_title | max 60 znaků, klíčové slovo na začátku; unikátní na celém webu |
 | meta_description | 150 až 160 znaků, konkrétní číslo nebo přínos, ne opsaný perex, nic neslibuje navíc |
 | body | čisté HTML, 200 až 400 slov, začíná `<h2>`, 3 až 4 odstavce s podnadpisy `<h2>` a `<p>`, **bez** odstavce Zdroje |
-| zdroje | seznam `{"url", "nazev", "typ", "datum"}`, viz část 2; nazev = krátký název média nebo úřadu |
+| zdroje | seznam s jedním `{"url", "nazev", "typ", "datum"}`, viz část 2; nazev = krátký název úřadu nebo firmy |
 | category_id | 1 Rostlinná, 2 Živočišná, 3 Technika, 4 Legislativa, 5 Trhy & ceny, 6 Agroekologie |
 | tags | 3 až 6 krátkých štítků malými písmeny |
 
@@ -100,8 +98,7 @@ tučný souhrn. Kurzíva jen `<em>`.
   "category_id": 3,
   "tags": ["sklizeň", "sója", "nexat", "rekord"],
   "zdroje": [
-    {"url": "https://www.nexat.de/news/...", "nazev": "NEXAT", "typ": "vyrobce", "datum": "2026-11-28"},
-    {"url": "https://www.agrarheute.com/...", "nazev": "agrarheute", "typ": "media", "datum": "2026-11-30"}
+    {"url": "https://www.nexat.de/news/...", "nazev": "NEXAT", "typ": "vyrobce", "datum": "2026-11-28"}
   ]
 }]}
 ```

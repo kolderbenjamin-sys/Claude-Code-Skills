@@ -20,8 +20,8 @@ PF_DRY_RUN=1 vynutí --dry-run u post/put/delete.
 
 Formát DAVKA.json: {"clanky": [{"title", "perex", "meta_title", "meta_description",
 "body" (bez odstavce Zdroje), "category_id", "tags": [..], "zdroje": [{"url", "nazev",
-"typ": urad|vyrobce|vyzkum|media|agregator, "datum": "RRRR-MM-DD"}]}]}. Odstavec Zdroje do body
-doplní skript jednotně ze seznamu zdroje. Status se nezadává, POST je vždy draft.
+"typ": urad|vyrobce|vyzkum|zajmova, "datum": "RRRR-MM-DD"}]}]}. Právě JEDEN zdroj ze seznamu
+references/zdroje.json. Odstavec Zdroj do body doplní skript. Status se nezadává, POST je vždy draft.
 """
 from __future__ import annotations
 
@@ -129,17 +129,22 @@ def strip_tags(s: str) -> str:
 
 
 # ---------- zdroje (ozdrojování) ----------
-TYPY = {"urad", "vyrobce", "vyzkum", "media", "agregator"}
-PRIMARNI = {"urad", "vyrobce", "vyzkum"}
-URAD_DOMENY = ("gov.cz", "eagri.cz", "szif.cz", "pgrlf.cz", "czso.cz", "europa.eu", "ukzuz.cz",
-               "agrovoz.cz", "mze.cz", "cuzk.cz", "chmi.cz", "intersucho.cz", "fao.org", "oecd.org", "usda.gov")
-AGREGATORY = ("agroportal24h.cz", "infodnes.cz", "agroportal.cz", "zemedelstvi.cz", "news.google.com")
+# Seznam domén je v references/zdroje.json (povolené, černá listina). Jeden primární zdroj na článek.
+TYPY = {"urad", "vyrobce", "vyzkum", "zajmova"}
+ZDROJE_CFG = json.loads((Path(__file__).resolve().parent.parent / "references" / "zdroje.json").read_text(encoding="utf-8"))
+POVOLENE = {d: t for t, ds in ZDROJE_CFG["povolene"].items() for d in ds}
+CERNA = tuple(ZDROJE_CFG["cerna_listina"])
+INSPIRACE = tuple(ZDROJE_CFG["inspirace_jen_namet"])
 DOTACE_RE = re.compile(r"dotac|podpor[auy]|pgrlf|szif|výzv|program rozvoje|strategick[ýé] plán|kotlík|\b\d{1,2}\.\d{1,2}\b", re.I)
 
 
 def domena(url: str) -> str:
     m = re.match(r"https?://([^/?#]+)", url or "")
     return re.sub(r"^www\.", "", m.group(1).lower()) if m else ""
+
+
+def na_seznamu(d: str, seznam) -> bool:
+    return any(d == x or d.endswith("." + x) for x in seznam)
 
 
 def je_dotace(a: dict) -> bool:
@@ -149,72 +154,64 @@ def je_dotace(a: dict) -> bool:
 def zdroje_html(zdroje: list[dict]) -> str:
     odkazy = ", ".join(f'<a href="{html.escape(z["url"], quote=True)}">{html.escape(z.get("nazev") or domena(z["url"]))}</a>'
                        for z in zdroje)
-    return f"<p><em>Zdroje:</em> {odkazy}</p>"
+    return f"<p><em>Zdroj:</em> {odkazy}</p>"
 
 
 def check_zdroje(a: dict, p: str, net: bool) -> tuple[list[str], list[str]]:
+    """Přesně jeden oficiální zdroj ze seznamu povolených, žádná doména z černé listiny."""
     err, warn = [], []
+    # Černá listina platí i pro odkazy v textu článku.
+    for u in re.findall(r'https?://[^\s"<>]+', f"{a.get('body') or ''} {a.get('perex') or ''}"):
+        if na_seznamu(domena(u), CERNA):
+            err.append(f"{p}: v textu je odkaz na web z černé listiny ({domena(u)})")
     zdroje = a.get("zdroje")
-    if not zdroje and a.get("stary_format"):
-        d = {domena(u) for u in re.findall(r'<a href="(https?://[^"]+)"', a.get("body") or "")}
-        if len(d) < 2:
-            return [f"{p}: starý formát má zdroje jen z {len(d)} webu"], []
-        return [], [f"{p}: starý formát zdrojů (bez typů a dat), kontrola jen počtu webů"]
     if not isinstance(zdroje, list) or not zdroje:
-        return [f"{p}: chybí pole zdroje (seznam {{url, nazev, typ, datum}})"], []
-    if "<em>Zdroje:</em>" in (a.get("body") or ""):
-        err.append(f"{p}: odstavec Zdroje do body nepiš, skript ho doplní ze seznamu zdroje")
-    rok = datetime.now().year
-    urls, primarni, domeny, vsechny, urad_letos = set(), 0, set(), set(), False
-    for j, z in enumerate(zdroje, 1):
-        q = f"{p} zdroj {j}"
-        url = (z.get("url") or "").strip()
-        if not re.match(r"https?://[^/]+\.[a-z]{2,}", url):
-            err.append(f"{q}: neplatná url"); continue
-        if url in urls:
-            err.append(f"{q}: stejná url dvakrát")
-        urls.add(url)
-        d = domena(url)
-        typ = (z.get("typ") or "").strip()
-        if typ not in TYPY:
-            err.append(f"{q}: typ musí být jeden z {', '.join(sorted(TYPY))}")
-        if d.endswith(AGREGATORY):
-            typ = "agregator"
-        elif d.endswith(URAD_DOMENY) and typ not in PRIMARNI:
-            typ = "urad"
-        z["typ"] = typ
-        if not z.get("nazev"):
-            z["nazev"] = d
-        datum = str(z.get("datum") or "")
-        m = re.match(r"^(\d{4})(-\d{2})?(-\d{2})?$", datum)
-        if not m:
-            err.append(f"{q} ({d}): chybí datum zdroje ve tvaru RRRR-MM-DD (datum vydání, ne dnešek)")
+        return err + [f"{p}: chybí pole zdroje (jeden zdroj {{url, nazev, typ, datum}})"], []
+    if len(zdroje) != 1:
+        err.append(f"{p}: článek má mít právě jeden primární zdroj, má {len(zdroje)}")
+    if re.search(r"<em>Zdroje?:</em>", a.get("body") or ""):
+        err.append(f"{p}: odstavec Zdroj do body nepiš, skript ho doplní ze seznamu zdroje")
+    z = zdroje[0]
+    q = f"{p} zdroj"
+    url = (z.get("url") or "").strip()
+    if not re.match(r"https?://[^/]+\.[a-z]{2,}", url):
+        return err + [f"{q}: neplatná url"], warn
+    d = domena(url)
+    if na_seznamu(d, CERNA):
+        return err + [f"{q}: {d} je na černé listině, z něj se nečerpá ani téma"], warn
+    if na_seznamu(d, INSPIRACE):
+        return err + [f"{q}: {d} je jen inspirace k tématu, zdrojem musí být oficiální web"], warn
+    typ = next((t for x, t in POVOLENE.items() if d == x or d.endswith("." + x)), None)
+    if not typ:
+        return err + [f"{q}: {d} není na seznamu povolených zdrojů (references/zdroje.json), navrhni ho Benovi"], warn
+    z["typ"] = typ
+    if not z.get("nazev"):
+        z["nazev"] = d
+    datum = str(z.get("datum") or "")
+    m = re.match(r"^(\d{4})(-\d{2})?(-\d{2})?$", datum)
+    if not m:
+        err.append(f"{q} ({d}): chybí datum zdroje ve tvaru RRRR-MM-DD (datum vydání, ne dnešek)")
+    else:
+        stari = (datetime.now() - datetime.strptime(m.group(1) + (m.group(2) or "-01") + (m.group(3) or "-01"), "%Y-%m-%d")).days
+        if stari < -2:
+            err.append(f"{q} ({d}): datum {datum} je v budoucnu")
+        elif stari > 365 and je_dotace(a):
+            err.append(f"{q} ({d}): dotace a legislativa potřebují aktuální zdroj, tenhle je starý {stari} dní")
+        elif stari > 365 and "historie" not in [t.lower() for t in a.get("tags") or []]:
+            warn.append(f"{q} ({d}): zdroj je starší než rok ({datum}), ověř aktuálnost nebo dej tag historie")
+    if typ == "zajmova":
+        if je_dotace(a):
+            err.append(f"{q}: zájmová organizace ({d}) nesmí být zdrojem faktů o dotacích a legislativě, potřebuješ úřad")
         else:
-            stari = (datetime.now() - datetime.strptime(m.group(1) + (m.group(2) or "-01") + (m.group(3) or "-01"), "%Y-%m-%d")).days
-            if stari < -2:
-                err.append(f"{q} ({d}): datum {datum} je v budoucnu")
-            elif stari > 365 and "historie" not in [t.lower() for t in a.get("tags") or []]:
-                warn.append(f"{q} ({d}): zdroj je starší než rok ({datum}), ověř aktuálnost nebo dej tag historie")
-            if typ == "urad" and int(m.group(1)) >= rok:
-                urad_letos = True
-        if typ in PRIMARNI:
-            primarni += 1
-        vsechny.add(d)
-        if typ != "agregator":
-            domeny.add(d)
-        if net:
-            st = url_status(url)
-            if st and st >= 400 and st not in (401, 403, 429):
-                err.append(f"{q}: {url} vrací HTTP {st}")
-            elif not st:
-                warn.append(f"{q}: {d} se nepodařilo ověřit (síť)")
-    if len(domeny) < 2 and not (primarni and len(vsechny) >= 2):
-        err.append(f"{p}: potřeba 2 zdroje z různých webů: buď 2 nezávislé, nebo originál (úřad, výrobce, výzkum) + další; agregátor sám nestačí")
-    if je_dotace(a):
-        if not urad_letos:
-            err.append(f"{p}: dotace/legislativa potřebuje primární zdroj úřadu (MZe, SZIF, PGRLF, EU) z letošního roku")
-    elif primarni == 0:
-        warn.append(f"{p}: žádný primární zdroj (úřad, výrobce, výzkum), zkus dohledat originál")
+            warn.append(f"{q}: zájmová organizace ({d}) = piš to jako její stanovisko, ne jako ověřený fakt")
+    if je_dotace(a) and typ != "urad":
+        err.append(f"{q}: dotace, legislativa a programy chtějí zdroj typu úřad (MZe, SZIF, PGRLF, EU)")
+    if net:
+        st = url_status(url)
+        if st and st >= 400 and st not in (401, 403, 429):
+            err.append(f"{q}: {url} vrací HTTP {st}")
+        elif not st:
+            warn.append(f"{q}: {d} se nepodařilo ověřit (síť)")
     return err, warn
 
 

@@ -30,7 +30,7 @@ P="<složka skillu>"; node "$P/scripts/stories.mjs" candidates
 - `starší` = vypíše se, jen když čerstvých je méně než 3.
 
 **Výběr:**
-1. Všechny čerstvé, od nejnovějšího, nejvýš 3.
+1. Všechny čerstvé, od nejnovějšího, bez horního limitu (denně je článků tolik, kolik jich vyšlo). Sloty se při víc než 3 story rozloží rovnoměrně mezi 06:30 a 20:00.
 2. Když jich je méně, doplň ze `starší` shora dolů, každý nejdřív projdi testem níže.
 3. Když ani tak nejsou 3, vezmi kolik jich je. Kategorie neřeš.
 
@@ -84,7 +84,7 @@ a výsledek Kroku 2.
 | `kanál instagram/facebook v Bufferu chybí` | Ben musí kanál připojit. Druhá síť se vydala. |
 | `šla ven ihned (plná fronta)` | Story vyšla hned místo ve slotu, jen nahlásit. |
 | `timeout/síť ... NEOPAKUJ` | Post možná vznikl. Neopakuj `run`, nahlas to. |
-| `429` / limit Bufferu u části story (exit 2) | Skript už čekal a zkoušel znovu. Neopakuj `run` (zdvojil by hotové story). Do shrnutí napiš `ČÁSTEČNĚ - X ze 3`, která story chybí a na jaký slot. Limit hrozí, jen když běží víc úloh naráz. |
+| `429` / limit Bufferu u části story (exit 2) | Skript už čekal a zkoušel znovu. Neopakuj `run` (zdvojil by hotové story). Do shrnutí napiš `ČÁSTEČNĚ - X z N`, která story chybí a na jaký slot. Limit hrozí, jen když běží víc úloh naráz. |
 | `render má ...` / chyba Chromia | Nahlas. Renderer hledá Chromium v `/opt/pw-browsers` nebo `CHROMIUM_PATH`. |
 | Obdélníky místo háčků | Písma v `assets/` jsou bez češtiny. |
 

@@ -17,7 +17,7 @@ Exit `1` → běh ukonči a napiš, co chybí.
 P="<složka skillu>"; node "$P/scripts/posts.mjs" candidates
 ```
 
-Vypíše až 3 nejnovější články z okna **včera 18:00 až teď** bez postu, s perexem a odkazem.
+Vypíše všechny články z okna **včera 18:00 až teď** bez postu, s perexem a odkazem.
 `→ SKIP` = dnes se post nedělá, napiš to jednou větou a skonči (není to chyba).
 
 Vyber **jeden**: přednost má ten, který zaujme nejvíc lidí (konkrétní číslo, dopad na hospodáře,
