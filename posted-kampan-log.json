@@ -3387,5 +3387,49 @@
   "at": "2026-12-16T11:02:31.699Z",
   "mode": "shareNow",
   "retried": false
+ },
+ {
+  "id": "K2-top5-2026-51",
+  "slot": "ig-post",
+  "ok": true,
+  "postId": "6b27b4b0ba690c34a13bda8d",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-20T10:57:51.966Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-top5-2026-51",
+  "slot": "ig-story",
+  "ok": true,
+  "postId": "6b27b4bccdca2b4c2a7a6e91",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-20T10:58:03.340Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-top5-2026-51",
+  "slot": "fb-post",
+  "ok": true,
+  "postId": "6b27b4c48853afb10b2664e0",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-20T10:58:12.284Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-top5-2026-51",
+  "slot": "fb-story",
+  "ok": true,
+  "postId": "6b27b4cd8853afb10b2668a4",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-20T10:58:21.638Z",
+  "mode": "shareNow",
+  "retried": false
  }
 ]
