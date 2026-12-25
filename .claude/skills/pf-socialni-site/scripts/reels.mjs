@@ -356,7 +356,7 @@ async function run() {
     if (!ch[service]) { problems.push(`kanál ${service} v Bufferu chybí nebo je odpojený — reel na něj nešel`); continue; }
     const meta = service === 'instagram' ? { instagram: { type: 'reel', shouldShareToFeed: false } }
       : service === 'facebook' ? { facebook: { type: 'reel' } }
-      : { youtube: { type: 'short', title: titulek.slice(0, 95), categoryId: '22', notifySubscribers: false } };
+      : { youtube: { type: 'short', title: titulek.slice(0, 95), categoryId: '22', notifySubscribers: false, isAiGenerated: true } };
     const post = { channelId: ch[service], text, assets: [{ video: { url: res.video, metadata: { title: titulek.slice(0, 95), thumbnailOffset: 1000 } } }], schedulingType: 'automatic', metadata: meta };
     if (TEST) { post.mode = 'customScheduled'; post.dueAt = new Date(Math.max(slot.getTime(), Date.now() + 86400000) + offset * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z'); post.saveToDraft = true; post.tagIds = [ch.testTag]; }
     else if (late) { if (offset) await sleep(90000); post.mode = 'shareNow'; }

@@ -7,6 +7,7 @@
 // Formáty podle obsahu kusu: ig-post (carousel nebo 1 obrázek), ig-story, ig-reel,
 // fb-post, fb-story, fb-reel, yt-reel (short). Co už v Bufferu leží (sent/sending/scheduled, posledních 7 dní,
 // pozná se podle názvu souboru v Cloudinary), se přeskočí. Žádný log se nezapisuje.
+// yt-reel se přeskočí i tehdy, když je na YouTube za posledních 24 h nebo naplánované jiné video.
 // Obrázky jdou vždy jako JPEG (Cloudinary f_jpg v URL): Instagram odmítl PNG story
 // "There is an issue with the media included" 14. 9. 2026, FB stejný PNG vzal.
 // Když post skončí na Bufferu ve stavu error, až 2x se smaže a pošle znovu (s prodlevou mezi pokusy -
@@ -62,7 +63,7 @@ function slots(ch) {
   S.push({ slot: 'fb-post', ch: ch.facebook, text: item.fb, assets: item.images.map(img), meta: { facebook: { type: 'post' } } });
   if (item.story) S.push({ slot: 'fb-story', ch: ch.facebook, text: '', assets: [img(item.story)], meta: { facebook: { type: 'story' } } });
   if (item.reel) S.push({ slot: 'fb-reel', ch: ch.facebook, text: item.fb, assets: [vid(item.reel)], meta: { facebook: { type: 'reel' } } });
-  if (item.reel && ch.youtube) S.push({ slot: 'yt-reel', ch: ch.youtube, text: item.ig, assets: [vid(item.reel)], meta: { youtube: { type: 'short', title: item.yt_title || item.name, categoryId: '22', notifySubscribers: false } } });
+  if (item.reel && ch.youtube) S.push({ slot: 'yt-reel', ch: ch.youtube, text: item.ig, assets: [vid(item.reel)], meta: { youtube: { type: 'short', title: item.yt_title || item.name, categoryId: '22', notifySubscribers: false, isAiGenerated: true } } });
   // item.skip = sloty, které Ben vydává ručně (např. IG s anketou, kterou Buffer neumí vložit)
   return S.filter((s) => !ONLY.length || ONLY.includes(s.slot)).filter((s) => !(item.skip || []).includes(s.slot)).filter((s) => !done.has(s.slot));
 }
@@ -80,6 +81,11 @@ async function alreadyInBuffer(org, ch) {
   const edges = r && r.edges;
   if (!Array.isArray(edges)) throw new Error('Buffer list_posts nevrátil seznam, bez kontroly duplicit nic nevydávám: ' + JSON.stringify(r).slice(0, 200));
   const found = new Set();
+  // YouTube přes Buffer pustí jen 1 video za 24 h a přednost mají reely z článků (Ben 25. 12.):
+  // když v posledních 24 h nějaký YT post vyšel nebo je naplánovaný, kampaň na YT nejde.
+  const ytBusy = edges.some(({ node }) => node.channelService === 'youtube'
+    && new Date(node.sentAt || node.dueAt || node.createdAt).getTime() > Date.now() - 864e5);
+  if (ytBusy && item.reel) { item.skip = [...(item.skip || []), 'yt-reel']; console.log(`[KAMPAN] ${id}: YouTube má za 24 h jiné video (reel z článku má přednost), yt-reel vynechávám`); }
   for (const { node } of edges) {
     for (const a of node.assets || []) {
       const k = kinds.get(base(a.source));
