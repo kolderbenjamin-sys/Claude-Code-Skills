@@ -120,6 +120,9 @@ Při `PF_DRY_RUN=1` zůstane nanečisto i tohle (skončí po renderu, nic nenahr
 
 Když skončí kódem 2, pusť `run <ID>` znovu: hotové sloty se přeskočí.
 
+YouTube pustí jen 1 video za 24 h a přednost mají reely z článků: když tam nějaké video vyšlo nebo
+čeká, skript `yt-reel` sám vynechá. Není to chyba, jen to uveď ve shrnutí.
+
 ## Krok 5 - Shrnutí a notifikace
 
 Shrnutí: ID a název kusu, slot, které formáty vyšly (IG/FB/YT)

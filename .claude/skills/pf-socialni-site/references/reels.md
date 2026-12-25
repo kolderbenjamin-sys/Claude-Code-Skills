@@ -66,5 +66,6 @@ odkaz na video, stav a ID za IG, FB a YT.
 | `render/video selhalo` | Nahlas. |
 | `tenhle článek už reel má` | Spusť znovu `candidates` a vezmi nový `→ VYBRAT`. |
 
+YouTube video jde vždy se štítkem AI (`isAiGenerated`), skript ho nastaví sám.
 Instagram reel jde s `shouldShareToFeed: false`, nepřibude do mřížky profilu.
 Naplánovaná úloha: `CRON_TZ=Europe/Prague 45 6 * * *`, model Haiku.

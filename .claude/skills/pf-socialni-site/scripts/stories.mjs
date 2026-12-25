@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Profi Farmář — denní story (IG + FB přes Buffer). Celá mechanika běhu v jednom skriptu,
 // aby ji model (i Haiku) jen spouštěl a četl výsledek. Model dělá jen to, co skript neumí:
-// vybírá starší články podle sezóny, zkracuje titulky a určuje region.
+// zkracuje titulky a určuje region. Story dostávají jen nové články (včera + dnes), starší se nedoplňují.
 //
 // Použití (cesty relativně ke složce skillu):
 //   node scripts/stories.mjs check
@@ -24,7 +24,7 @@ const API = 'https://profifarmar.cz/api/webhook.php';
 const BUFFER = 'https://mcp.buffer.com/mcp';
 const TZ = 'Europe/Prague';
 // Sloty: IG v celou, FB o 90 s později (ať Meta nečte IG+FB naráz jako spam burst).
-const SLOTS = ['06:30', '12:00', '20:00']; // základ pro 3 story; při víc story se sloty rovnoměrně rozloží (slotsFor)
+const SLOTS = ['06:30', '12:00', '20:00']; // pro 1 až 3 story; při víc story se sloty rovnoměrně rozloží (slotsFor)
 function slotsFor(n) {
   if (n <= SLOTS.length) return SLOTS.slice(0, Math.max(n, 1));
   const od = 6 * 60 + 30, doo = 20 * 60, krok = (doo - od) / (n - 1);
@@ -188,7 +188,7 @@ const LIMIT_RE = /limit|quota|maximum|too many|upgrade|plan/i;
 
 async function createStory(ch, service, image, alt, dueIso, link, testTag = null) {
   const metadata = service === 'instagram'
-    ? { instagram: { type: 'story', shouldShareToFeed: false, link } }
+    ? { instagram: { type: 'story', shouldShareToFeed: false, link, isAiGenerated: true } }
     : { facebook: { type: 'story' } };
   const base = { channelId: ch, assets: [{ image: { url: image, metadata: { altText: alt } } }], schedulingType: 'automatic', metadata };
   if (testTag) {
@@ -220,6 +220,20 @@ async function testTagId(orgId) {
   if (!id) fail(`nepodařilo se založit tag ${TEST_TAG}: ${c.error ?? JSON.stringify(c.data).slice(0, 200)}`);
   return id;
 }
+// Úklid testovacích souborů na Cloudinary: maže JEN public_id začínající SOCIALS/test_ (ostré mají story_/social_/reel_).
+async function cleanupCloudinaryTest() {
+  const { CLOUDINARY_CLOUD_NAME: cloud, CLOUDINARY_API_KEY: key, CLOUDINARY_API_SECRET: secret } = process.env;
+  if (!cloud || !key || !secret) return { deleted: 0, note: 'Cloudinary proměnné chybí, úklid souborů přeskočen' };
+  let deleted = 0;
+  for (const type of ['image', 'video']) {
+    const url = `https://api.cloudinary.com/v1_1/${cloud}/resources/${type}/upload?prefix=${encodeURIComponent('SOCIALS/test_')}`;
+    const r = await fetch(url, { method: 'DELETE', headers: { Authorization: 'Basic ' + Buffer.from(`${key}:${secret}`).toString('base64') }, signal: AbortSignal.timeout(60000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return { deleted, note: `Cloudinary ${type}: HTTP ${r.status} ${j.error?.message ?? ''}` };
+    deleted += Object.values(j.deleted ?? {}).filter((v) => v === 'deleted').length;
+  }
+  return { deleted };
+}
 async function cleanupTest() {
   const ch = await bufferSetup();
   const tag = await testTagId(ch.orgId);
@@ -237,6 +251,9 @@ async function cleanupTest() {
     if (problems.length) break;
   }
   console.log(`Smazáno testovacích postů: ${deleted}`);
+  const cl = await cleanupCloudinaryTest().catch((e) => ({ deleted: 0, note: String(e) }));
+  console.log(`Smazáno testovacích souborů na Cloudinary: ${cl.deleted}`);
+  if (cl.note) problems.push(cl.note);
   for (const p of problems) console.log('HLÁSIT: ' + p);
   out({ ok: !problems.length, deleted, problems }, problems.length ? 2 : 0);
 }
@@ -302,14 +319,10 @@ async function candidates() {
       };
     });
   const fresh = rows.filter((r) => r.fresh);
-  const older = rows.filter((r) => !r.fresh).slice(0, 15);
-  console.log(`Dnes ${today}. Čerstvé (včera + dnes, ještě bez story): ${fresh.length}`);
-  for (const r of fresh) console.log(`  ČERSTVÝ ${r.published}  ${r.kategorie}  [${r.title_len} zn.]  ${r.title}  (id ${r.id})`);
-  if (fresh.length < 3) {
-    console.log(`Chybí ${3 - fresh.length}. Starší kandidáti (vyber jen sezónně vhodné):`);
-    for (const r of older) console.log(`  starší  ${r.published}  stáří ${r.age_days} d  ${r.kategorie}  ${r.title}  (id ${r.id})`);
-  }
-  out({ ok: true, today, fresh, older: fresh.length < 3 ? older : [] }, 0);
+  console.log(`Dnes ${today}. Nové (včera + dnes, ještě bez story): ${fresh.length}`);
+  for (const r of fresh) console.log(`  NOVÝ ${r.published}  ${r.kategorie}  [${r.title_len} zn.]  ${r.title}  (id ${r.id})`);
+  if (!fresh.length) console.log('→ SKIP: žádný nový článek, dnes story nejsou.');
+  out({ ok: true, today, fresh, skip: !fresh.length }, 0);
 }
 
 function validatePlan(plan, articles, done) {
@@ -317,11 +330,15 @@ function validatePlan(plan, articles, done) {
   const byId = new Map(articles.map((a) => [String(a.id), a]));
   if (!Array.isArray(plan.stories) || plan.stories.length === 0) errs.push('plan.stories musí být neprázdné pole');
   const seen = new Set();
+  const today = pragueParts(new Date()).date;
+  const yesterday = addDays(today, -1);
   for (const [i, s] of (plan.stories ?? []).entries()) {
     const n = `story ${i + 1}`;
     const a = byId.get(String(s.id));
     if (!a) { errs.push(`${n}: článek id ${s.id} neexistuje`); continue; }
     if (a.status !== 'published' || !a.cover_image_url) errs.push(`${n}: článek není published nebo nemá cover`);
+    const d = parsePublished(a.published_at);
+    if (!d || ![today, yesterday].includes(pragueParts(d).date)) errs.push(`${n}: článek není nový (story jen ze včerejška a dneška)`);
     if (done.has(String(s.id))) errs.push(`${n}: článek už story měl (našel jsem ji v Bufferu nebo starém logu)`);
     if (seen.has(String(s.id))) errs.push(`${n}: stejný článek dvakrát`);
     seen.add(String(s.id));
