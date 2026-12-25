@@ -1,7 +1,8 @@
 # Režim STORIES
 
-3 statické story 9:16 denně na Instagram i Facebook. Ty děláš jen tři rozhodnutí: **které starší
-články doplnit**, **zkrácený titulek** a **region**. Ve všech příkazech `P` = složka skillu (viz SKILL.md).
+Statické story 9:16 na Instagram i Facebook, jedna za každý nový článek. **Starší články se nikdy
+nedoplňují** (Ben 25. 12.): když nový článek není, story ten den nejsou. Ty děláš jen dvě rozhodnutí:
+**zkrácený titulek** a **region**. Ve všech příkazech `P` = složka skillu (viz SKILL.md).
 
 ## Krok 1 - Prostředí
 
@@ -26,18 +27,11 @@ konec, pokračuj Krokem 3.
 P="<složka skillu>"; node "$P/scripts/stories.mjs" candidates
 ```
 
-- `ČERSTVÝ` = publikované včera nebo dnes, ještě bez story.
-- `starší` = vypíše se, jen když čerstvých je méně než 3.
+- `NOVÝ` = publikovaný včera nebo dnes, ještě bez story.
+- `→ SKIP` = žádný nový není. Krok 4 a 5 přeskoč, napiš to jednou větou a skonči (není to chyba).
 
-**Výběr:**
-1. Všechny čerstvé, od nejnovějšího, bez horního limitu (denně je článků tolik, kolik jich vyšlo). Sloty se při víc než 3 story rozloží rovnoměrně mezi 06:30 a 20:00.
-2. Když jich je méně, doplň ze `starší` shora dolů, každý nejdřív projdi testem níže.
-3. Když ani tak nejsou 3, vezmi kolik jich je. Kategorie neřeš.
-
-**Test sezónnosti.** Článek starší než 42 dní (`stáří` ve výpisu) **vyřaď**, když jde o počasí a jeho
-následky, fázi roku (setí, sklizeň, žně, orba), termíny a lhůty (dotační výzvy, uzávěrky), ceny a trhy,
-nebo cokoli s „aktuálně“, „tento týden“. Technika, historie, portréty farem, vysvětlující články
-a víceletá legislativa projdou v jakémkoli stáří.
+**Výběr:** všechny nové, od nejnovějšího, bez horního limitu. Do 3 story jdou na 06:30, 12:00
+a 20:00, při víc se sloty rozloží rovnoměrně mezi 06:30 a 20:00.
 
 ## Krok 4 - Plán
 
@@ -72,8 +66,8 @@ P="<složka skillu>"; node "$P/scripts/stories.mjs" run /tmp/stories-plan.json
 
 ## Krok 6 - Shrnutí
 
-První řádek `OK - 3 story naplánovány` nebo co selhalo. Za každou story slot, titulek, kategorie,
-odkaz na obrázek, Buffer ID za IG a FB. Kolik bylo čerstvých článků, které starší jsi doplnil a proč,
+První řádek `OK - N story naplánováno`, `skip - žádný nový článek` nebo co selhalo. Za každou story slot, titulek, kategorie,
+odkaz na obrázek, Buffer ID za IG a FB. Kolik bylo nových článků,
 a výsledek Kroku 2.
 
 ## Když něco nejde

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Profi Farmář — denní story (IG + FB přes Buffer). Celá mechanika běhu v jednom skriptu,
 // aby ji model (i Haiku) jen spouštěl a četl výsledek. Model dělá jen to, co skript neumí:
-// vybírá starší články podle sezóny, zkracuje titulky a určuje region.
+// zkracuje titulky a určuje region. Story dostávají jen nové články (včera + dnes), starší se nedoplňují.
 //
 // Použití (cesty relativně ke složce skillu):
 //   node scripts/stories.mjs check
@@ -24,7 +24,7 @@ const API = 'https://profifarmar.cz/api/webhook.php';
 const BUFFER = 'https://mcp.buffer.com/mcp';
 const TZ = 'Europe/Prague';
 // Sloty: IG v celou, FB o 90 s později (ať Meta nečte IG+FB naráz jako spam burst).
-const SLOTS = ['06:30', '12:00', '20:00']; // základ pro 3 story; při víc story se sloty rovnoměrně rozloží (slotsFor)
+const SLOTS = ['06:30', '12:00', '20:00']; // pro 1 až 3 story; při víc story se sloty rovnoměrně rozloží (slotsFor)
 function slotsFor(n) {
   if (n <= SLOTS.length) return SLOTS.slice(0, Math.max(n, 1));
   const od = 6 * 60 + 30, doo = 20 * 60, krok = (doo - od) / (n - 1);
@@ -319,14 +319,10 @@ async function candidates() {
       };
     });
   const fresh = rows.filter((r) => r.fresh);
-  const older = rows.filter((r) => !r.fresh).slice(0, 15);
-  console.log(`Dnes ${today}. Čerstvé (včera + dnes, ještě bez story): ${fresh.length}`);
-  for (const r of fresh) console.log(`  ČERSTVÝ ${r.published}  ${r.kategorie}  [${r.title_len} zn.]  ${r.title}  (id ${r.id})`);
-  if (fresh.length < 3) {
-    console.log(`Chybí ${3 - fresh.length}. Starší kandidáti (vyber jen sezónně vhodné):`);
-    for (const r of older) console.log(`  starší  ${r.published}  stáří ${r.age_days} d  ${r.kategorie}  ${r.title}  (id ${r.id})`);
-  }
-  out({ ok: true, today, fresh, older: fresh.length < 3 ? older : [] }, 0);
+  console.log(`Dnes ${today}. Nové (včera + dnes, ještě bez story): ${fresh.length}`);
+  for (const r of fresh) console.log(`  NOVÝ ${r.published}  ${r.kategorie}  [${r.title_len} zn.]  ${r.title}  (id ${r.id})`);
+  if (!fresh.length) console.log('→ SKIP: žádný nový článek, dnes story nejsou.');
+  out({ ok: true, today, fresh, skip: !fresh.length }, 0);
 }
 
 function validatePlan(plan, articles, done) {
@@ -334,11 +330,15 @@ function validatePlan(plan, articles, done) {
   const byId = new Map(articles.map((a) => [String(a.id), a]));
   if (!Array.isArray(plan.stories) || plan.stories.length === 0) errs.push('plan.stories musí být neprázdné pole');
   const seen = new Set();
+  const today = pragueParts(new Date()).date;
+  const yesterday = addDays(today, -1);
   for (const [i, s] of (plan.stories ?? []).entries()) {
     const n = `story ${i + 1}`;
     const a = byId.get(String(s.id));
     if (!a) { errs.push(`${n}: článek id ${s.id} neexistuje`); continue; }
     if (a.status !== 'published' || !a.cover_image_url) errs.push(`${n}: článek není published nebo nemá cover`);
+    const d = parsePublished(a.published_at);
+    if (!d || ![today, yesterday].includes(pragueParts(d).date)) errs.push(`${n}: článek není nový (story jen ze včerejška a dneška)`);
     if (done.has(String(s.id))) errs.push(`${n}: článek už story měl (našel jsem ji v Bufferu nebo starém logu)`);
     if (seen.has(String(s.id))) errs.push(`${n}: stejný článek dvakrát`);
     seen.add(String(s.id));
