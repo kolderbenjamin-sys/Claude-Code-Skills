@@ -354,7 +354,7 @@ async function run() {
   const late = slot <= now;
   for (const [service, offset] of CHANNELS) {
     if (!ch[service]) { problems.push(`kanál ${service} v Bufferu chybí nebo je odpojený — reel na něj nešel`); continue; }
-    const meta = service === 'instagram' ? { instagram: { type: 'reel', shouldShareToFeed: false } }
+    const meta = service === 'instagram' ? { instagram: { type: 'reel', shouldShareToFeed: false, isAiGenerated: true } }
       : service === 'facebook' ? { facebook: { type: 'reel' } }
       : { youtube: { type: 'short', title: titulek.slice(0, 95), categoryId: '22', notifySubscribers: false, isAiGenerated: true } };
     const post = { channelId: ch[service], text, assets: [{ video: { url: res.video, metadata: { title: titulek.slice(0, 95), thumbnailOffset: 1000 } } }], schedulingType: 'automatic', metadata: meta };

@@ -12,14 +12,9 @@ P="<složka skillu>"; node "$P/scripts/stories.mjs" check
 
 Exit `1` → konec běhu, napiš ve shrnutí, která proměnná chybí.
 
-## Krok 2 - Oprav story s chybou
+## Krok 2 - Spadlé story
 
-```bash
-P="<složka skillu>"; node "$P/scripts/stories.mjs" repair
-```
-
-Najde story, které Meta v čase slotu odmítla (posledních 36 h), a pošle je znovu. Exit `2` neznamená
-konec, pokračuj Krokem 3.
+Spadlé story tady neřeš, posílá je znovu hlídač (`pf-hlidac`).
 
 ## Krok 3 - Kandidáti
 
@@ -67,8 +62,7 @@ P="<složka skillu>"; node "$P/scripts/stories.mjs" run /tmp/stories-plan.json
 ## Krok 6 - Shrnutí
 
 První řádek `OK - N story naplánováno`, `skip - žádný nový článek` nebo co selhalo. Za každou story slot, titulek, kategorie,
-odkaz na obrázek, Buffer ID za IG a FB. Kolik bylo nových článků,
-a výsledek Kroku 2.
+odkaz na obrázek, Buffer ID za IG a FB. Kolik bylo nových článků.
 
 ## Když něco nejde
 

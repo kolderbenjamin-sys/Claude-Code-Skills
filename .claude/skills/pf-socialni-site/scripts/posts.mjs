@@ -193,7 +193,7 @@ const LIMIT_RE = /limit|quota|maximum|too many|upgrade|plan/i;
 
 async function createPost(ch, service, text, image, alt, dueIso, testTag = null) {
   const metadata = service === 'instagram'
-    ? { instagram: { type: 'post', shouldShareToFeed: true } }
+    ? { instagram: { type: 'post', shouldShareToFeed: true, isAiGenerated: true } }
     : { facebook: { type: 'post' } };
   const base = { channelId: ch, text, assets: [{ image: { url: image, metadata: { altText: alt } } }], schedulingType: 'automatic', metadata };
   if (testTag) {

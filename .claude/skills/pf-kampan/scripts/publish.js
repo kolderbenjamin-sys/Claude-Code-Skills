@@ -57,9 +57,9 @@ const link = item.link || 'https://profifarmar.cz/';
 
 function slots(ch) {
   const S = [];
-  S.push({ slot: 'ig-post', ch: ch.instagram, text: item.ig, assets: item.images.map(img), meta: { instagram: { type: 'post', shouldShareToFeed: true } } });
-  if (item.story) S.push({ slot: 'ig-story', ch: ch.instagram, text: '', assets: [img(item.story)], meta: { instagram: { type: 'story', shouldShareToFeed: false, link } } });
-  if (item.reel) S.push({ slot: 'ig-reel', ch: ch.instagram, text: item.ig, assets: [vid(item.reel)], meta: { instagram: { type: 'reel', shouldShareToFeed: false } } });
+  S.push({ slot: 'ig-post', ch: ch.instagram, text: item.ig, assets: item.images.map(img), meta: { instagram: { type: 'post', shouldShareToFeed: true, isAiGenerated: true } } });
+  if (item.story) S.push({ slot: 'ig-story', ch: ch.instagram, text: '', assets: [img(item.story)], meta: { instagram: { type: 'story', shouldShareToFeed: false, link, isAiGenerated: true } } });
+  if (item.reel) S.push({ slot: 'ig-reel', ch: ch.instagram, text: item.ig, assets: [vid(item.reel)], meta: { instagram: { type: 'reel', shouldShareToFeed: false, isAiGenerated: true } } });
   S.push({ slot: 'fb-post', ch: ch.facebook, text: item.fb, assets: item.images.map(img), meta: { facebook: { type: 'post' } } });
   if (item.story) S.push({ slot: 'fb-story', ch: ch.facebook, text: '', assets: [img(item.story)], meta: { facebook: { type: 'story' } } });
   if (item.reel) S.push({ slot: 'fb-reel', ch: ch.facebook, text: item.fb, assets: [vid(item.reel)], meta: { facebook: { type: 'reel' } } });
