@@ -3508,5 +3508,82 @@
   "at": "2026-12-27T11:00:09.071Z",
   "mode": "shareNow",
   "retried": false
+ },
+ {
+  "id": "K2-puda-2026-53",
+  "slot": "ig-post",
+  "ok": true,
+  "postId": "6b34e59b6fcef7f14ceada23",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-30T11:06:01.758Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-puda-2026-53",
+  "slot": "ig-story",
+  "ok": true,
+  "postId": "6b34e5a7066df54c8271d261",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-30T11:06:14.024Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-puda-2026-53",
+  "slot": "ig-reel",
+  "ok": true,
+  "postId": "6b34e5b198eccc947ca87da5",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-30T11:06:25.275Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-puda-2026-53",
+  "slot": "fb-post",
+  "ok": true,
+  "postId": "6b34e5bc0ddb17bb3ececdf8",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-30T11:06:36.069Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-puda-2026-53",
+  "slot": "fb-story",
+  "ok": true,
+  "postId": "6b34e5c0efeef029caff3c2b",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-30T11:06:40.375Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-puda-2026-53",
+  "slot": "fb-reel",
+  "ok": true,
+  "postId": "6b34e5c40ddb17bb3ececed8",
+  "status": "sent",
+  "info": "",
+  "at": "2026-12-30T11:06:43.665Z",
+  "mode": "shareNow",
+  "retried": false
+ },
+ {
+  "id": "K2-puda-2026-53",
+  "slot": "yt-reel",
+  "ok": false,
+  "postId": null,
+  "status": "create_failed",
+  "info": "\"Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan.\"",
+  "at": "2026-12-30T11:06:50.172Z",
+  "mode": "shareNow",
+  "retried": false
  }
 ]
